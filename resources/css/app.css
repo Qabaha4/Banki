@@ -1,47 +1,59 @@
-@import 'tailwindcss';
+/* Only what the pages use: scanning the whole project adds styles for every
+   word in it that looks like a class. */
+@import 'tailwindcss' source('../js');
 
 @import 'tw-animate-css';
+@import './public.css';
+@import './motion.css';
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
+@source '../views';
 
 @custom-variant dark (&:is(.dark *));
 
+/* Follows the page direction. (The built-in variant compiles to :lang().) */
+@custom-variant rtl (&:is([dir='rtl'] *));
+
 @theme inline {
     --font-sans:
-        Inter, ui-sans-serif, system-ui, sans-serif,
-        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
-        'Noto Color Emoji';
+        'Readex Pro', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
+        'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 
-    --radius-lg: var(--radius);
-    --radius-md: calc(var(--radius) - 2px);
     --radius-sm: calc(var(--radius) - 4px);
-    --radius-xl: 1.25rem;
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) + 4px);
+    --radius-tile: 1rem;
+    --radius-field: 1.25rem;
+
+    --shadow-soft: var(--soft-shadow);
+
+    --color-tint: var(--tint, var(--muted));
+    --color-ink: var(--ink, currentcolor);
 
     --color-background: var(--background);
     --color-foreground: var(--foreground);
-
     --color-card: var(--card);
     --color-card-foreground: var(--card-foreground);
-
     --color-popover: var(--popover);
     --color-popover-foreground: var(--popover-foreground);
-
     --color-primary: var(--primary);
     --color-primary-foreground: var(--primary-foreground);
-
     --color-secondary: var(--secondary);
     --color-secondary-foreground: var(--secondary-foreground);
-
     --color-muted: var(--muted);
     --color-muted-foreground: var(--muted-foreground);
-
+    --color-strong: var(--strong);
+    --color-field: var(--field);
+    --color-field-foreground: var(--field-foreground);
+    --color-field-muted: var(--field-muted);
+    --color-pop: var(--pop);
+    --color-pop-foreground: var(--pop-foreground);
     --color-accent: var(--accent);
     --color-accent-foreground: var(--accent-foreground);
-
     --color-destructive: var(--destructive);
     --color-destructive-foreground: var(--destructive-foreground);
-
+    --color-success: var(--success);
+    --color-warning: var(--warning);
     --color-border: var(--border);
     --color-input: var(--input);
     --color-ring: var(--ring);
@@ -62,11 +74,201 @@
     --color-sidebar-ring: var(--sidebar-ring);
 }
 
-html {
-  scroll-behavior: smooth;
+/* ───── Light theme ───── */
+:root {
+    --background: #ffffff;
+    --foreground: #14201b;
+    --card: #ffffff;
+    --card-foreground: #14201b;
+    --popover: #ffffff;
+    --popover-foreground: #14201b;
+    --primary: #00684f;
+    --primary-foreground: #ffffff;
+    --secondary: #d9f3e8;
+    --secondary-foreground: #00513d;
+    --muted: #f1f4f2;
+    --muted-foreground: #5b6963;
+    --accent: #f1f4f2;
+    --accent-foreground: #14201b;
+    --strong: #e4eae7;
+    --destructive: #b3263a;
+    --destructive-foreground: #ffffff;
+    --success: #0a7a50;
+    --warning: #8a5a00;
+    --border: #e4e9e6;
+    --input: #c3cec8;
+    --ring: #00684f;
+
+    /* The colour field: the one loud thing on a page. */
+    --field: #00684f;
+    --field-foreground: #ffffff;
+    --field-muted: #b5e2d2;
+    --pop: #8ff0c6;
+    --pop-foreground: #00382a;
+
+    /* Money in, money out, money moved. */
+    --income: var(--success);
+    --expense: var(--destructive);
+    --transfer: #1d55a5;
+
+    --chart-1: #00684f;
+    --chart-2: #3f6275;
+    --chart-3: #8a5a00;
+    --chart-4: #b3263a;
+    --chart-5: #6b6478;
+
+    --radius: 0.75rem;
+    --soft-shadow: 0 16px 40px -20px rgb(10 32 24 / 0.28);
+
+    --sidebar-background: #ffffff;
+    --sidebar-foreground: #14201b;
+    --sidebar-primary: #00684f;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #f1f4f2;
+    --sidebar-accent-foreground: #14201b;
+    --sidebar-border: #e4e9e6;
+    --sidebar-ring: #00684f;
 }
 
-/* Border and body defaults */
+/* ───── Dark theme ───── */
+.dark {
+    --background: #0d1210;
+    --foreground: #eef3f0;
+    --card: #0d1210;
+    --card-foreground: #eef3f0;
+    --popover: #19211d;
+    --popover-foreground: #eef3f0;
+    --primary: #5fe0ab;
+    --primary-foreground: #00291e;
+    --secondary: #0f3529;
+    --secondary-foreground: #8ff0c6;
+    --muted: #19211d;
+    --muted-foreground: #9dada5;
+    --accent: #19211d;
+    --accent-foreground: #eef3f0;
+    --strong: #253029;
+    --destructive: #ff98a5;
+    --destructive-foreground: #2b0910;
+    --success: #5fe0ab;
+    --warning: #f0b64d;
+    --border: #222c27;
+    --input: #3b4a43;
+    --ring: #5fe0ab;
+
+    --field: #004b39;
+    --field-muted: #9fd4c1;
+
+    --transfer: #a3c8fb;
+
+    --chart-1: #5fe0ab;
+    --chart-2: #9bbdd0;
+    --chart-3: #f0b64d;
+    --chart-4: #ff98a5;
+    --chart-5: #b9b0c9;
+
+    --soft-shadow: 0 16px 40px -20px rgb(0 0 0 / 0.8);
+
+    --sidebar-background: #0d1210;
+    --sidebar-foreground: #eef3f0;
+    --sidebar-primary: #5fe0ab;
+    --sidebar-primary-foreground: #00291e;
+    --sidebar-accent: #19211d;
+    --sidebar-accent-foreground: #eef3f0;
+    --sidebar-border: #222c27;
+    --sidebar-ring: #5fe0ab;
+}
+
+/*
+ * One colour for each kind of thing, always as a soft ground with its icon in
+ * the full colour: `hue-*` on an element, then `bg-tint` and `text-ink`.
+ */
+.hue-green {
+    --tint: #d9f3e8;
+    --ink: #00614a;
+}
+
+.dark .hue-green {
+    --tint: #0f3529;
+    --ink: #8ff0c6;
+}
+
+.hue-blue {
+    --tint: #dfeafb;
+    --ink: #1d55a5;
+}
+
+.dark .hue-blue {
+    --tint: #162c4a;
+    --ink: #a3c8fb;
+}
+
+.hue-amber {
+    --tint: #fbecc8;
+    --ink: #775000;
+}
+
+.dark .hue-amber {
+    --tint: #3b2b0b;
+    --ink: #f5c568;
+}
+
+.hue-violet {
+    --tint: #eae4fb;
+    --ink: #5b3fb0;
+}
+
+.dark .hue-violet {
+    --tint: #2c2350;
+    --ink: #c6b6fb;
+}
+
+.hue-rose {
+    --tint: #fce3e6;
+    --ink: #a81f35;
+}
+
+.dark .hue-rose {
+    --tint: #43181f;
+    --ink: #ffa3af;
+}
+
+.hue-plum {
+    --tint: #f9e1f0;
+    --ink: #97226f;
+}
+
+.dark .hue-plum {
+    --tint: #401a34;
+    --ink: #f5a6d8;
+}
+
+.hue-teal {
+    --tint: #d5f1f3;
+    --ink: #0b5f69;
+}
+
+.dark .hue-teal {
+    --tint: #0c3438;
+    --ink: #8adde6;
+}
+
+/* The focus outline is green, so on the green field it takes the text colour. */
+.bg-field {
+    --ring: var(--field-foreground);
+}
+
+/* Drained of colour, for an account that is inactive. */
+.field-off {
+    --field: var(--strong);
+    --field-foreground: var(--foreground);
+    --field-muted: var(--muted-foreground);
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+/* In the base layer, so components that draw their own ring can turn it off. */
 @layer base {
     *,
     ::after,
@@ -79,494 +281,107 @@ html {
     * {
         @apply border-border outline-ring/50;
     }
+
     body {
         @apply bg-background text-foreground;
+        /* Clear of the notch when a phone is held sideways. */
+        padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+    }
+
+    *:focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+    }
+
+    /* An iPhone writes dates in its own language, whatever the page is in. */
+    input::-webkit-date-and-time-value {
+        unicode-bidi: plaintext;
+        text-align: left;
+    }
+
+    [dir='rtl'] input::-webkit-date-and-time-value {
+        text-align: right;
+    }
+
+    /* A quick second tap presses again. It does not zoom in. */
+    html {
+        touch-action: manipulation;
+    }
+
+    /* Whatever takes focus stays clear of a pinned colour field and, on a
+       phone, of the header and the tabs. */
+    html {
+        scroll-padding-top: var(--pinned, 0px);
+    }
+
+    @media (width < 48rem) {
+        html:has([data-test='bottom-bar']) {
+            scroll-padding-block: var(--pinned, 4.5rem)
+                calc(env(safe-area-inset-bottom) + 5rem);
+        }
     }
 }
 
-/* ───── Light Theme ───── */
-:root {
-    --background: hsl(0 0% 97%);
-    --foreground: hsl(240 6% 10%);
-    --card: hsl(0 0% 100%);
-    --card-foreground: hsl(240 6% 10%);
-    --popover: hsl(0 0% 100%);
-    --popover-foreground: hsl(240 6% 10%);
-
-    --primary: hsl(217 91% 60%);
-    --primary-foreground: hsl(0 0% 100%);
-    --secondary: hsl(240 4% 92%);
-    --secondary-foreground: hsl(240 6% 10%);
-    --muted: hsl(240 4% 93%);
-    --muted-foreground: hsl(240 4% 50%);
-    --accent: hsl(240 4% 90%);
-    --accent-foreground: hsl(240 6% 10%);
-
-    --destructive: hsl(0 84% 60%);
-    --destructive-foreground: hsl(0 0% 100%);
-
-    --border: hsl(0 0% 0% / 0.06);
-    --input: hsl(0 0% 0% / 0.08);
-    --ring: hsl(217 91% 50%);
-
-    --chart-1: hsl(217 91% 55%);
-    --chart-2: hsl(142 76% 40%);
-    --chart-3: hsl(38 92% 45%);
-    --chart-4: hsl(0 84% 55%);
-    --chart-5: hsl(280 65% 55%);
-
-    --radius: 0.75rem;
-
-    --sidebar-background: hsl(0 0% 98%);
-    --sidebar-foreground: hsl(240 6% 10%);
-    --sidebar-primary: hsl(217 91% 60%);
-    --sidebar-primary-foreground: hsl(0 0% 100%);
-    --sidebar-accent: hsl(240 4% 90%);
-    --sidebar-accent-foreground: hsl(240 6% 10%);
-    --sidebar-border: hsl(0 0% 0% / 0.06);
-    --sidebar-ring: hsl(217 91% 50%);
-    --sidebar: hsl(0 0% 98%);
-
-    --brand-start: #8B5CF6;
-    --brand-end: #3B82F6;
-    --checking-start: #2563EB;
-    --checking-end: #06B6D4;
-    --savings-start: #16A34A;
-    --savings-end: #22C55E;
-    --wallet-start: #F97316;
-    --wallet-end: #FBBF24;
-    --investment-start: #7C3AED;
-    --investment-end: #EC4899;
-    --credit-start: #DB2777;
-    --credit-end: #F43F5E;
-    --income: #22C55E;
-    --expense: #F43F5E;
-    --transfer: #3B82F6;
-    --success-start: #16A34A;
-    --success-end: #22C55E;
-    --danger-start: #DB2777;
-    --danger-end: #F43F5E;
-}
-
-/* ───── Dark Theme ───── */
-.dark {
-    --background: #060A12;
-    --foreground: #F9FAFB;
-    --card: #0C1123;
-    --card-foreground: #F9FAFB;
-    --popover: #0C1123;
-    --popover-foreground: #F9FAFB;
-
-    --primary: #8B5CF6;
-    --primary-foreground: #FFFFFF;
-    --secondary: #141B2D;
-    --secondary-foreground: #94A3B8;
-    --muted: #141B2D;
-    --muted-foreground: #94A3B8;
-    --accent: #141B2D;
-    --accent-foreground: #F9FAFB;
-
-    --destructive: hsl(0 84% 60%);
-    --destructive-foreground: #FFFFFF;
-
-    --border: rgba(255,255,255,0.08);
-    --input: rgba(255,255,255,0.10);
-    --ring: #8B5CF6;
-
-    --chart-1: hsl(217 91% 60%);
-    --chart-2: hsl(142 76% 45%);
-    --chart-3: hsl(38 92% 50%);
-    --chart-4: hsl(280 65% 60%);
-    --chart-5: hsl(0 84% 60%);
-
-    --radius: 0.75rem;
-
-    --sidebar-background: #060A12;
-    --sidebar-foreground: #F9FAFB;
-    --sidebar-primary: #8B5CF6;
-    --sidebar-primary-foreground: #FFFFFF;
-    --sidebar-accent: #141B2D;
-    --sidebar-accent-foreground: #F9FAFB;
-    --sidebar-border: rgba(255,255,255,0.08);
-    --sidebar-ring: #8B5CF6;
-    --sidebar: #060A12;
-
-    --brand-start: #8B5CF6;
-    --brand-end: #3B82F6;
-    --checking-start: #2563EB;
-    --checking-end: #06B6D4;
-    --savings-start: #16A34A;
-    --savings-end: #22C55E;
-    --wallet-start: #F97316;
-    --wallet-end: #FBBF24;
-    --investment-start: #7C3AED;
-    --investment-end: #EC4899;
-    --credit-start: #DB2777;
-    --credit-end: #F43F5E;
-    --income: #22C55E;
-    --expense: #F43F5E;
-    --transfer: #3B82F6;
-    --success-start: #16A34A;
-    --success-end: #22C55E;
-    --danger-start: #DB2777;
-    --danger-end: #F43F5E;
+/*
+ * A control drawn smaller than a fingertip still answers within 40px. The
+ * control has to be positioned.
+ */
+@utility tap-area {
+    &::after {
+        content: '';
+        position: absolute;
+        inset-block-start: 50%;
+        left: 50%;
+        width: max(100%, 2.5rem);
+        height: max(100%, 2.5rem);
+        translate: -50% -50%;
+    }
 }
 
 @layer utilities {
-    .font-mono-numbers {
-        font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, 'SF Mono', monospace;
+    /* Figures that line up in columns. */
+    .font-mono-numbers,
+    .stat-value {
         font-variant-numeric: tabular-nums;
     }
 
-    html,
-    body {
-        --font-sans:
-            Inter, ui-sans-serif, system-ui, sans-serif,
-            'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
-            'Noto Color Emoji';
+    .stat-value {
+        letter-spacing: -0.015em;
+    }
+
+    /* Rows that are swiped sideways. */
+    .no-scrollbar {
+        scrollbar-width: none;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+        display: none;
     }
 }
 
-/* ───── Gradient & glow utilities ───── */
-.gradient-brand      { background-image: linear-gradient(135deg, var(--brand-start), var(--brand-end)); }
-.dark .gradient-brand { background-image: linear-gradient(135deg, color-mix(in srgb, var(--brand-start) 60%, transparent), color-mix(in srgb, var(--brand-end) 60%, transparent)), linear-gradient(135deg, #0C1123, #0C1123); box-shadow: inset 0 1px 0 0 rgba(255,255,255,0.06); }
-.gradient-checking   { background-image: linear-gradient(135deg, var(--checking-start), var(--checking-end)); }
-.gradient-savings    { background-image: linear-gradient(135deg, var(--savings-start), var(--savings-end)); }
-.gradient-wallet     { background-image: linear-gradient(135deg, var(--wallet-start), var(--wallet-end)); }
-.gradient-investment { background-image: linear-gradient(135deg, var(--investment-start), var(--investment-end)); }
-.gradient-credit     { background-image: linear-gradient(135deg, var(--credit-start), var(--credit-end)); }
-.gradient-success    { background-image: linear-gradient(135deg, var(--success-start), var(--success-end)); }
-.gradient-danger     { background-image: linear-gradient(135deg, var(--danger-start), var(--danger-end)); }
-.dark .gradient-success { background-image: linear-gradient(135deg, color-mix(in srgb, var(--success-start) 60%, transparent), color-mix(in srgb, var(--success-end) 60%, transparent)), linear-gradient(135deg, #0C1123, #0C1123); box-shadow: inset 0 1px 0 0 rgba(255,255,255,0.06); }
-.dark .gradient-danger  { background-image: linear-gradient(135deg, color-mix(in srgb, var(--danger-start) 60%, transparent), color-mix(in srgb, var(--danger-end) 60%, transparent)), linear-gradient(135deg, #0C1123, #0C1123); box-shadow: inset 0 1px 0 0 rgba(255,255,255,0.06); }
-
-.card-glow { box-shadow: 0 0 0 1px var(--border), 0 12px 40px -14px rgba(139,92,246,.35); }
-
-/* RTL Variant for Tailwind v4 */
-@custom-variant rtl (&:is([dir="rtl"] *));
-
-/* RTL Support */
-[dir="rtl"] {
-    direction: rtl;
-    text-align: right;
-}
-
-[dir="rtl"] body {
-    font-family: Inter, 'Amiri', ui-sans-serif, system-ui, sans-serif,
-        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji' !important;
-    font-variant-numeric: tabular-nums;
-}
-
-[dir="rtl"] .text-left {
-    text-align: right;
-}
-
-[dir="rtl"] .text-right {
-    text-align: left;
-}
-
-[dir="rtl"] .ml-auto {
-    margin-left: 0;
-    margin-right: auto;
-}
-
-[dir="rtl"] .mr-auto {
-    margin-right: 0;
-    margin-left: auto;
-}
-
-[dir="rtl"] .pl-4 {
-    padding-left: 0;
-    padding-right: 1rem;
-}
-
-[dir="rtl"] .pr-4 {
-    padding-right: 0;
-    padding-left: 1rem;
-}
-
-[dir="rtl"] .pl-9 {
-    padding-left: 0;
-    padding-right: 2.25rem;
-}
-
-[dir="rtl"] .pl-10 {
-    padding-left: 0;
-    padding-right: 2.5rem;
-}
-
-[dir="rtl"] .pl-3 {
-    padding-left: 0;
-    padding-right: 0.75rem;
-}
-
-[dir="rtl"] .border-l {
-    border-left: 0;
-    border-right: 1px solid;
-}
-
-[dir="rtl"] .border-l-4 {
-    border-left-width: 0;
-    border-right-width: 4px;
-}
-
-[dir="rtl"] .border-l-\[3px\] {
-    border-left-width: 0;
-    border-right-width: 3px;
-}
-
-[dir="rtl"] .border-r {
-    border-right: 0;
-    border-left: 1px solid;
-}
-
-[dir="rtl"] .left-3 {
-    left: auto;
-    right: 0.75rem;
-}
-
-[dir="rtl"] .left-0 {
-    left: auto;
-    right: 0;
-}
-
-[dir="rtl"] .left-1 {
-    left: auto;
-    right: 0.25rem;
-}
-
-[dir="rtl"] .left-2 {
-    left: auto;
-    right: 0.5rem;
-}
-
-[dir="rtl"] .left-4 {
-    left: auto;
-    right: 1rem;
-}
-
-[dir="rtl"] .right-3 {
-    right: auto;
-    left: 0.75rem;
-}
-
-[dir="rtl"] .right-0 {
-    right: auto;
-    left: 0;
-}
-
-[dir="rtl"] .right-1 {
-    right: auto;
-    left: 0.25rem;
-}
-
-[dir="rtl"] .right-2 {
-    right: auto;
-    left: 0.5rem;
-}
-
-[dir="rtl"] .right-4 {
-    right: auto;
-    left: 1rem;
-}
-
-[dir="rtl"] .rotate-180 {
-    transform: rotate(-180deg);
-}
-
-[dir="rtl"] .-rotate-180 {
-    transform: rotate(180deg);
-}
-
-[dir="rtl"] .flex-row {
-    flex-direction: row-reverse;
-}
-
-[dir="rtl"] .space-x-2 > :not([hidden]) ~ :not([hidden]) {
-    --tw-space-x-reverse: 1;
-}
-
-[dir="rtl"] .space-x-3 > :not([hidden]) ~ :not([hidden]) {
-    --tw-space-x-reverse: 1;
-}
-
-[dir="rtl"] .space-x-4 > :not([hidden]) ~ :not([hidden]) {
-    --tw-space-x-reverse: 1;
-}
-
-[dir="rtl"] .space-x-1 > :not([hidden]) ~ :not([hidden]) {
-    --tw-space-x-reverse: 1;
-}
-
-[dir="rtl"] .space-x-1\.5 > :not([hidden]) ~ :not([hidden]) {
-    --tw-space-x-reverse: 1;
-}
-
-[dir="rtl"] .space-x-6 > :not([hidden]) ~ :not([hidden]) {
-    --tw-space-x-reverse: 1;
-}
-
-[dir="rtl"] .space-x-reverse {
-    --tw-space-x-reverse: 1;
-}
-
-[dir="rtl"] .divide-x > :not([hidden]) ~ :not([hidden]) {
-    --tw-divide-x-reverse: 1;
-}
-
-[dir="rtl"] .rotate-90 {
-    transform: rotate(-90deg);
-}
-
-[dir="rtl"] .-rotate-90 {
-    transform: rotate(90deg);
-}
-
-[dir="rtl"] [class*="ChevronLeft"],
-[dir="rtl"] [class*="chevron-left"],
-[dir="rtl"] .lucide-chevron-left {
-    transform: rotate(180deg);
-}
-
-[dir="rtl"] [class*="ChevronRight"],
-[dir="rtl"] [class*="chevron-right"],
-[dir="rtl"] .lucide-chevron-right {
-    transform: rotate(180deg);
-}
-
-[dir="rtl"] [class*="ArrowLeft"],
-[dir="rtl"] [class*="arrow-left"],
-[dir="rtl"] .lucide-arrow-left {
-    transform: rotate(180deg);
-}
-
-[dir="rtl"] [class*="ArrowRight"],
-[dir="rtl"] [class*="arrow-right"],
-[dir="rtl"] .lucide-arrow-right {
-    transform: rotate(180deg);
-}
-
-[dir="rtl"] .sidebar {
-    right: 0;
-    left: auto;
-}
-
-[dir="rtl"] .sidebar-content {
-    text-align: right;
-}
-
-[dir="rtl"] .search-icon-left {
-    left: auto;
-    right: 0.75rem;
-}
-
-[dir="rtl"] select {
-    background-position: left 0.5rem center;
-}
-
-[dir="rtl"] th.text-start,
-[dir="rtl"] td.text-start {
-    text-align: right;
-}
-
-[dir="rtl"] th.text-end,
-[dir="rtl"] td.text-end {
-    text-align: left;
-}
-
-[dir="rtl"] .text-start {
-    text-align: right;
-}
-
-[dir="rtl"] .text-end {
-    text-align: left;
-}
-
-[dir="rtl"] .me-1 {
-    margin-left: 0.25rem;
-    margin-right: 0;
-}
-
-[dir="rtl"] .me-2 {
-    margin-left: 0.5rem;
-    margin-right: 0;
-}
-
-[dir="rtl"] .me-3 {
-    margin-left: 0.75rem;
-    margin-right: 0;
-}
-
-[dir="rtl"] .me-4 {
-    margin-left: 1rem;
-    margin-right: 0;
-}
-
-[dir="rtl"] .me-auto {
-    margin-left: auto;
-    margin-right: 0;
-}
-
-[dir="rtl"] .ms-1 {
-    margin-right: 0.25rem;
-    margin-left: 0;
-}
-
-[dir="rtl"] .ms-2 {
-    margin-right: 0.5rem;
-    margin-left: 0;
-}
-
-[dir="rtl"] .ms-3 {
-    margin-right: 0.75rem;
-    margin-left: 0;
-}
-
-[dir="rtl"] .ms-4 {
-    margin-right: 1rem;
-    margin-left: 0;
-}
-
-[dir="rtl"] .ms-auto {
-    margin-right: auto;
-    margin-left: 0;
-}
-
-[dir="rtl"] .pe-2 {
-    padding-right: 0;
-    padding-left: 0.5rem;
-}
-
-[dir="rtl"] .pe-4 {
-    padding-right: 0;
-    padding-left: 1rem;
-}
-
-[dir="rtl"] .ps-2 {
-    padding-left: 0;
-    padding-right: 0.5rem;
-}
-
-[dir="rtl"] .ps-4 {
-    padding-left: 0;
-    padding-right: 1rem;
-}
-
-/* ───── Premium Fintech Design Enhancements ───── */
-
-/* Monospace numbers */
-.font-mono-numbers {
-    font-variant-numeric: tabular-nums;
-}
-
-/* Professional focus styles */
-*:focus-visible {
-    outline: 2px solid hsl(var(--ring));
-    outline-offset: 2px;
-    transition: outline-offset 0.1s ease;
-}
-
-/* Smooth scrollbar */
+/*
+ * Touch screens wide enough for the desktop layout: tablets, and phones held
+ * sideways. (Fields keep 16px there too, or an iPhone zooms in when one is
+ * tapped: see pointer-fine in the components.)
+ */
+@media (pointer: coarse) {
+    [data-slot='button'],
+    [data-sidebar='menu-button'],
+    [role='menuitem'],
+    [role='option'] {
+        min-height: 2.5rem;
+    }
+}
+
+/* Arrows and chevrons point the way the page reads. */
+[dir='rtl'] .lucide-chevron-left,
+[dir='rtl'] .lucide-chevron-right,
+[dir='rtl'] .lucide-arrow-left,
+[dir='rtl'] .lucide-arrow-right {
+    transform: scaleX(-1);
+}
+
+/* Scrollbars */
 ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -577,35 +392,17 @@ html {
 }
 
 ::-webkit-scrollbar-thumb {
-    background: hsl(0 0% 80%);
+    background: var(--input);
     border-radius: 3px;
 }
 
-.dark ::-webkit-scrollbar-thumb {
-    background: hsl(0 0% 20%);
-}
-
-::-webkit-scrollbar-thumb:hover {
-    background: hsl(0 0% 65%);
-}
-
-.dark ::-webkit-scrollbar-thumb:hover {
-    background: hsl(0 0% 30%);
-}
-
-/* Stat value text styling */
-.stat-value {
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.02em;
-}
-
-/* Print styles */
+/* Print */
 @media print {
-    [data-slot="sidebar"] {
+    [data-slot='sidebar'] {
         display: none !important;
     }
 
-    [data-slot="sidebar-content"] {
+    [data-slot='sidebar-content'] {
         margin-left: 0 !important;
         max-width: 100% !important;
     }
@@ -615,21 +412,17 @@ html {
     }
 }
 
-/* iOS native date/datetime-local input appearance */
-input[type="date"]::-webkit-calendar-picker-indicator,
-input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+/* Native date and time inputs */
+input[type='date']::-webkit-calendar-picker-indicator,
+input[type='datetime-local']::-webkit-calendar-picker-indicator {
     opacity: 0.6;
     cursor: pointer;
 }
 
-input[type="date"]::-webkit-datetime-edit,
-input[type="datetime-local"]::-webkit-datetime-edit {
-    padding: 0;
-    margin: 0;
-}
-
-input[type="date"]::-webkit-datetime-edit-fields-wrapper,
-input[type="datetime-local"]::-webkit-datetime-edit-fields-wrapper {
+input[type='date']::-webkit-datetime-edit,
+input[type='datetime-local']::-webkit-datetime-edit,
+input[type='date']::-webkit-datetime-edit-fields-wrapper,
+input[type='datetime-local']::-webkit-datetime-edit-fields-wrapper {
     padding: 0;
     margin: 0;
 }

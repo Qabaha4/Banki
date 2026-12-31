@@ -1,0 +1,273 @@
+/*
+ * Motion shared by the whole app: controls answer a press, checks draw
+ * themselves, and everything goes still when the system asks for less motion.
+ */
+
+:root {
+    --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes control-pop {
+    40% {
+        scale: 1.14;
+    }
+}
+
+@keyframes tick-draw {
+    from {
+        stroke-dashoffset: 24;
+    }
+}
+
+@keyframes settle-in {
+    from {
+        opacity: 0;
+        translate: 0 -0.25rem;
+    }
+}
+
+@keyframes rise-in {
+    from {
+        opacity: 0;
+        translate: 0 0.375rem;
+    }
+}
+
+@keyframes icon-in {
+    from {
+        opacity: 0;
+        scale: 0.6;
+    }
+}
+
+@keyframes bar-grow {
+    from {
+        scale: 0 1;
+    }
+}
+
+@keyframes tab-hop {
+    40% {
+        translate: 0 -0.1875rem;
+        scale: 1.12;
+    }
+}
+
+/* A page settles in. Its menus stay put: they slide to the new choice. */
+.page-in,
+[data-page-body] > :not([data-test='field'], .page-still) {
+    animation: rise-in 0.3s var(--ease-smooth);
+}
+
+/* A line that has just been added, such as an error or a filter. */
+.settle,
+[role='alert']:not([data-toast]),
+p[role='status'] {
+    animation: settle-in 0.25s var(--ease-smooth);
+}
+
+/* An icon that takes the place of another. */
+button > :is(.lucide-eye, .lucide-eye-off, .lucide-sun, .lucide-moon) {
+    animation: icon-in 0.22s var(--ease-smooth);
+}
+
+.tab-hop {
+    animation: tab-hop 0.4s var(--ease-smooth);
+}
+
+/* A share of the whole grows from where reading starts. */
+.bar-grow {
+    transform-origin: left;
+    animation: bar-grow 0.6s var(--ease-smooth);
+    transition: width 0.4s var(--ease-smooth);
+}
+
+[dir='rtl'] .bar-grow {
+    transform-origin: right;
+}
+
+[role='option'],
+[role='menuitem'] {
+    transition:
+        background-color 0.15s,
+        color 0.15s;
+}
+
+/* Whatever is pressed sinks a little while held. */
+@media (prefers-reduced-motion: no-preference) {
+    [data-slot='button']:active:not(:disabled),
+    [data-sidebar='menu-button']:active,
+    .press:active:not(:disabled),
+    .pub-btn:active:not(:disabled) {
+        scale: 0.96;
+    }
+
+    /* As wide as the page, so less of it. */
+    .press-wide:active:not(:disabled) {
+        scale: 0.985;
+    }
+}
+
+.press,
+.press-wide {
+    transition:
+        background-color 0.2s,
+        color 0.2s,
+        scale 0.16s var(--ease-smooth);
+}
+
+/* A button shows how its work is going in place of its own icon. */
+[data-slot='button'][data-state-icon] > svg:not([data-progress]) {
+    display: none;
+}
+
+@keyframes work-done {
+    from {
+        opacity: 0;
+        scale: 0.4;
+    }
+}
+
+[data-progress='done'] {
+    animation: work-done 0.28s var(--ease-smooth);
+}
+
+.pub-btn {
+    transition-property: background-color, border-color, color, opacity, scale;
+}
+
+/* Checkbox (component): the box pops and the tick draws itself. */
+[data-slot='checkbox'] {
+    transition:
+        background-color 0.2s var(--ease-smooth),
+        border-color 0.2s var(--ease-smooth),
+        box-shadow 0.2s var(--ease-smooth),
+        scale 0.15s var(--ease-smooth);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    [data-slot='checkbox']:active:not(:disabled) {
+        scale: 0.88;
+    }
+}
+
+[data-slot='checkbox-indicator'] svg path {
+    stroke-dasharray: 24;
+    animation: tick-draw 0.28s var(--ease-smooth) both;
+}
+
+/* Native checkbox with the same behaviour. */
+input.tick {
+    appearance: none;
+    display: inline-grid;
+    flex-shrink: 0;
+    place-content: center;
+    border: 1.5px solid var(--input);
+    border-radius: 0.3rem;
+    background-color: var(--card);
+    cursor: pointer;
+    transition:
+        background-color 0.2s var(--ease-smooth),
+        border-color 0.2s var(--ease-smooth),
+        scale 0.15s var(--ease-smooth);
+}
+
+input.tick::before {
+    content: '';
+    width: 0.3em;
+    height: 0.55em;
+    border: solid var(--primary-foreground);
+    border-width: 0 0.13em 0.13em 0;
+    translate: 0 -0.05em;
+    rotate: 45deg;
+    scale: 0;
+    transition: scale 0.25s var(--ease-spring);
+}
+
+input.tick:checked {
+    border-color: var(--primary);
+    background-color: var(--primary);
+}
+
+input.tick:checked::before {
+    scale: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    input.tick:active {
+        scale: 0.88;
+    }
+}
+
+/* Switch: the thumb overshoots slightly and widens while held. */
+[data-slot='switch-thumb'] {
+    transition:
+        translate 0.3s var(--ease-spring),
+        scale 0.15s var(--ease-smooth);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    [data-slot='switch']:active:not(:disabled) [data-slot='switch-thumb'] {
+        scale: 1.15 1;
+    }
+}
+
+/*
+ * Right to left, the thumb travels the other way. (:dir() would say this, but
+ * the CSS build rewrites it to a language match.)
+ */
+[dir='rtl']
+    [data-slot='switch']
+    [data-slot='switch-thumb'][data-state='checked'] {
+    translate: -1.25rem;
+}
+
+/* A filled code box pops once. */
+[data-slot='pin-input-slot']:not(:placeholder-shown) {
+    animation: control-pop 0.22s var(--ease-smooth);
+}
+
+/* Messages on the public pages settle in too. */
+.public-theme [role='status'] {
+    animation: settle-in 0.25s var(--ease-smooth);
+}
+
+/* Disclosure panels ease open. */
+details {
+    interpolate-size: allow-keywords;
+}
+
+details::details-content {
+    height: 0;
+    overflow: clip;
+    transition:
+        height 0.25s var(--ease-smooth),
+        content-visibility 0.25s allow-discrete;
+}
+
+details[open]::details-content {
+    height: auto;
+}
+
+/* The highlighted tab glides between Sign in and Create account. */
+::view-transition-group(auth-tab) {
+    animation-duration: 0.25s;
+    animation-timing-function: var(--ease-smooth);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after,
+    ::details-content {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+    }
+
+    /* Spinners keep turning: they are the only sign that work is going on. */
+    *:not(.animate-spin) {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+    }
+}

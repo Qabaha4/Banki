@@ -1,0 +1,93 @@
+/*
+ * Parts used by the public pages (landing and authentication). Colours, type
+ * and shadows come from the tokens in app.css.
+ */
+
+.public-theme {
+    padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+    background-color: var(--background);
+    color: var(--foreground);
+}
+
+.public-theme :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}
+
+/* Text fields show focus on their own border, with a soft halo. */
+.pub-input {
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.pub-input:focus {
+    outline: none;
+    border-color: var(--ring);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 20%, transparent);
+}
+
+@layer components {
+    .pub-btn {
+        @apply inline-flex min-h-9 cursor-pointer items-center justify-center gap-2 rounded-full px-4 py-1.5 text-center text-sm leading-snug font-medium transition-[background-color,border-color,color,opacity] duration-200 ease-out disabled:cursor-not-allowed disabled:opacity-45 pointer-coarse:min-h-10;
+    }
+
+    .pub-btn-primary {
+        @apply bg-primary text-primary-foreground hover:bg-primary/90;
+    }
+
+    .pub-btn-secondary {
+        @apply bg-secondary text-secondary-foreground hover:bg-secondary/75;
+    }
+
+    .pub-btn-quiet {
+        @apply text-muted-foreground hover:bg-muted hover:text-foreground;
+    }
+
+    .pub-link {
+        @apply cursor-pointer font-medium text-primary underline-offset-4 hover:underline;
+    }
+}
+
+/* Sample ledger entries slide in and settle. */
+.pub-row-enter-active,
+.pub-row-leave-active,
+.pub-row-move {
+    transition:
+        opacity 0.3s ease,
+        transform 0.3s ease;
+}
+
+.pub-row-enter-from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+}
+
+.pub-row-leave-active {
+    position: absolute;
+    inset-inline: 0;
+}
+
+.pub-row-leave-to {
+    opacity: 0;
+}
+
+/* Cross-fade between public pages where the browser supports it. */
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 0.2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pub-row-enter-active,
+    .pub-row-leave-active,
+    .pub-row-move {
+        transition: none;
+    }
+
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation: none !important;
+    }
+}
