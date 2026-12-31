@@ -6,7 +6,7 @@ use App\Models\Currency;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Currency>
+ * @extends Factory<Currency>
  */
 class CurrencyFactory extends Factory
 {
@@ -25,7 +25,8 @@ class CurrencyFactory extends Factory
     public function definition(): array
     {
         return [
-            'code' => $this->faker->unique()->currencyCode(),
+            // Made up, so that it never meets a real one that a test adds itself.
+            'code' => $this->faker->unique()->regexify('Q[A-Z]{2}'),
             'name' => $this->faker->randomElement([
                 'US Dollar',
                 'Euro',
