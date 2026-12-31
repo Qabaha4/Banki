@@ -3,9 +3,11 @@ import createServer from '@inertiajs/vue3/server';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createSSRApp, DefineComponent, h } from 'vue';
 import { renderToString } from 'vue/server-renderer';
-import i18n from './i18n';
+import i18n, { loadEverything, type Locale } from './i18n';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+
+await loadEverything();
 
 createServer(
     (page) =>
@@ -25,7 +27,7 @@ createServer(
                 
                 // Set initial locale for SSR
                 const locale = (props.initialPage.props as any)?.locale || 'en';
-                i18n.global.locale.value = locale as 'en' | 'ar';
+                i18n.global.locale.value = locale as Locale;
                 
                 return app;
             },
