@@ -22,17 +22,26 @@ const showAvatar = computed(
 </script>
 
 <template>
-    <Avatar class="h-8 w-8 overflow-hidden rounded-lg">
+    <Avatar class="size-8 overflow-hidden rounded-full">
         <AvatarImage v-if="showAvatar" :src="user.avatar!" :alt="user.name" />
-        <AvatarFallback class="rounded-lg text-black dark:text-white">
+        <AvatarFallback
+            class="rounded-full bg-strong text-xs font-semibold text-foreground"
+        >
             {{ getInitials(user.name) }}
         </AvatarFallback>
     </Avatar>
 
-    <div class="grid flex-1 text-left text-sm leading-tight">
-        <span class="truncate font-medium">{{ user.name }}</span>
-        <span v-if="showEmail" class="truncate text-xs text-muted-foreground">{{
-            user.email
-        }}</span>
+    <div class="grid min-w-0 flex-1 text-start text-sm leading-tight">
+        <span
+            dir="auto"
+            class="truncate text-left font-medium rtl:text-right"
+            >{{ user.name }}</span
+        >
+        <span
+            v-if="showEmail"
+            dir="ltr"
+            class="truncate text-xs text-muted-foreground rtl:text-right"
+            >{{ user.email }}</span
+        >
     </div>
 </template>

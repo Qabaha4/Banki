@@ -1,10 +1,18 @@
 <script setup lang="ts">
 import { ref, computed, nextTick } from 'vue';
-import { X, CheckCircle, XCircle } from 'lucide-vue-next';
-import { useToast } from '@/composables/useToast';
-import { cn } from '@/lib/utils';
+import { Check, TriangleAlert, X } from '@lucide/vue';
+import { useToast, type ToastAction } from '@/composables/useToast';
+import { useI18n } from 'vue-i18n';
 
-const { toasts, removeToast, pauseToast, resumeToast, prefersReducedMotion } = useToast();
+const { toasts, removeToast, pauseToast, resumeToast, prefersReducedMotion } =
+    useToast();
+
+const { t } = useI18n();
+
+function act(id: number, action: ToastAction): void {
+    removeToast(id);
+    action.run();
+}
 
 interface DragState {
     toastId: number;
@@ -41,11 +49,17 @@ function getDragTransition(toastId: number): string {
     if (!dragState.value || dragState.value.toastId !== toastId) {
         return '';
     }
-    return dragState.value.isDragging ? 'none' : 'transform 0.45s cubic-bezier(0.22,0.61,0.36,1), opacity 0.45s cubic-bezier(0.22,0.61,0.36,1)';
+    return dragState.value.isDragging
+        ? 'none'
+        : 'transform 0.45s cubic-bezier(0.22,0.61,0.36,1), opacity 0.45s cubic-bezier(0.22,0.61,0.36,1)';
 }
 
 function getDragOpacity(toastId: number): number {
-    if (!dragState.value || dragState.value.toastId !== toastId || !dragState.value.isDragging) {
+    if (
+        !dragState.value ||
+        dragState.value.toastId !== toastId ||
+        !dragState.value.isDragging
+    ) {
         return 1;
     }
     const el = toastEls.get(toastId);
@@ -55,7 +69,10 @@ function getDragOpacity(toastId: number): number {
     const distX = Math.abs(currentX - startX);
     const distY = Math.abs(currentY - startY);
     const distance = direction === 'horizontal' ? distX : distY;
-    const maxDist = direction === 'horizontal' ? el.offsetWidth * 0.8 : el.offsetHeight * 1.5;
+    const maxDist =
+        direction === 'horizontal'
+            ? el.offsetWidth * 0.8
+            : el.offsetHeight * 1.5;
     return Math.max(0.2, 1 - distance / maxDist);
 }
 
@@ -130,14 +147,22 @@ function onPointerUp(e: PointerEvent) {
     let shouldDismiss = false;
 
     if (state.direction === 'vertical') {
-        shouldDismiss = dy < -10 && absDy > (el?.offsetHeight ?? 40) * 0.3;
+        // Off the edge it came from.
+        const atBottom =
+            (el?.getBoundingClientRect().top ?? 0) - dy >
+            window.innerHeight / 2;
+        shouldDismiss =
+            (atBottom ? dy > 10 : dy < -10) &&
+            absDy > (el?.offsetHeight ?? 40) * 0.3;
     } else {
         shouldDismiss = absDx > (el?.offsetWidth ?? 100) * 0.4;
     }
 
     if (shouldDismiss) {
         removeToast(state.toastId);
-        nextTick(() => { dragState.value = null; });
+        nextTick(() => {
+            dragState.value = null;
+        });
     } else {
         dragState.value = {
             ...state,
@@ -157,8 +182,6 @@ function onPointerUp(e: PointerEvent) {
         }, 300);
     }
 }
-
-
 </script>
 
 <template>
@@ -167,19 +190,29 @@ function onPointerUp(e: PointerEvent) {
         :name="prefersReducedMotion ? '' : 'toast'"
         move-class="toast-move"
         aria-live="polite"
-        class="fixed z-[100] inset-x-0 flex flex-col items-center sm:items-end sm:pe-4 gap-2 sm:gap-3 pointer-events-none"
-        :class="prefersReducedMotion ? 'top-[calc(env(safe-area-inset-top,0.75rem)+1rem)]' : 'top-[calc(env(safe-area-inset-top,0.75rem)+1.5rem)]'"
+        class="toasts pointer-events-none fixed inset-x-0 z-[100] flex flex-col items-center gap-2 pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] sm:items-end print:hidden"
     >
         <div
             v-for="toast in toasts"
             :key="toast.id"
             :ref="(el: unknown) => setToastRef(toast.id, el)"
-            :class="cn(
-                'toast-item pointer-events-auto relative flex w-[18rem] max-w-[calc(100vw-1.5rem)] sm:w-full sm:max-w-sm items-center gap-2 sm:gap-2.5 overflow-hidden rounded-[20px] p-3 sm:p-4 isolate select-none shadow-[0_8px_32px_-8px_rgba(0,0,0,0.12)]',
-                dragState?.toastId === toast.id && dragState.isDragging ? 'cursor-grabbing' : 'cursor-default',
-            )"
-            :style="dragState?.toastId === toast.id ? { ...dragStyle, transition: getDragTransition(toast.id) } : {}"
+            class="toast-item pointer-events-auto relative flex w-full max-w-md touch-none items-start gap-3 overflow-hidden rounded-tile border border-border bg-popover py-2.5 ps-3 pe-2 shadow-soft select-none sm:max-w-sm"
+            :class="
+                dragState?.toastId === toast.id && dragState.isDragging
+                    ? 'cursor-grabbing'
+                    : 'cursor-default'
+            "
+            :style="
+                dragState?.toastId === toast.id
+                    ? { ...dragStyle, transition: getDragTransition(toast.id) }
+                    : {}
+            "
             role="alert"
+            data-toast
+            @mouseenter="pauseToast(toast.id)"
+            @mouseleave="resumeToast(toast.id)"
+            @focusin="pauseToast(toast.id)"
+            @focusout="resumeToast(toast.id)"
             @pointerdown="(e: PointerEvent) => onPointerDown(e, toast.id)"
             @pointermove="onPointerMove"
             @pointerup="onPointerUp"
@@ -194,105 +227,127 @@ function onPointerUp(e: PointerEvent) {
                 }
             "
         >
-            <!-- Gradient background per toast type + 3D bevel shadow -->
-            <div
-                class="absolute inset-0 rounded-[20px] pointer-events-none"
-                :class="toast.type === 'success' ? 'gradient-success' : 'gradient-danger'"
-                style="box-shadow: inset 0 1px 0 0 rgba(255,255,255,0.12);"
-            />
-
-            <!-- Subtle glow orb -->
-            <div class="absolute -top-12 -start-12 w-28 h-28 bg-white/15 blur-3xl rounded-full pointer-events-none"></div>
-
-            <!-- Dot-grid overlay (matching HeroSection dot texture) -->
-            <div
-                class="absolute inset-0 rounded-[20px] opacity-[0.04] pointer-events-none"
-                style="background-image: radial-gradient(circle, #fff 1px, transparent 1px); background-size: 18px 18px;"
-            />
-
-            <!-- Icon -->
-            <div
-                class="relative z-10 flex size-7 sm:size-8 shrink-0 items-center justify-center text-white"
+            <span
+                class="flex size-8 shrink-0 items-center justify-center rounded-full bg-tint text-ink"
+                :class="toast.type === 'success' ? 'hue-green' : 'hue-rose'"
             >
-                <CheckCircle v-if="toast.type === 'success'" class="size-4 sm:size-[18px]" />
-                <XCircle v-if="toast.type === 'error'" class="size-4 sm:size-[18px]" />
+                <component
+                    :is="toast.type === 'success' ? Check : TriangleAlert"
+                    class="size-4.5"
+                    aria-hidden="true"
+                />
+            </span>
+
+            <!-- A long message keeps its width, and the button goes below it. -->
+            <div
+                class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 text-sm"
+            >
+                <p
+                    class="min-w-0 flex-[1_1_9.5rem] py-1.5 leading-5 font-medium text-pretty break-words text-popover-foreground"
+                >
+                    {{ toast.message }}
+                </p>
+                <button
+                    v-if="toast.action"
+                    type="button"
+                    class="press tap-area relative min-h-8 shrink-0 cursor-pointer rounded-full bg-secondary px-3.5 font-semibold text-secondary-foreground hover:bg-secondary/75"
+                    data-test="toast-action"
+                    @click.stop="act(toast.id, toast.action)"
+                >
+                    {{ toast.action.label }}
+                </button>
             </div>
 
-            <!-- Message -->
-            <p
-                class="relative z-10 flex-1 min-w-0 text-xs sm:text-sm font-medium leading-snug text-white"
-            >
-                {{ toast.message }}
-            </p>
-
-            <!-- Close button -->
             <button
                 type="button"
+                class="press tap-area relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                :aria-label="t('common.close')"
                 @click.stop="removeToast(toast.id)"
-                class="relative z-10 inline-flex size-6 sm:size-7 shrink-0 items-center justify-center rounded-lg transition-colors self-start -mt-0.5 -me-0.5 sm:-mt-1 sm:-me-1 text-white/70 hover:text-white hover:bg-white/10"
-                aria-label="Close"
             >
-                <X class="size-3.5 sm:size-4" />
+                <X class="size-4" aria-hidden="true" />
             </button>
 
-            <!-- Progress bar -->
+            <!-- How long it stays. -->
             <span
-                class="absolute bottom-0 start-0 h-[2px] rounded-full bg-white/50"
-                :style="{ animationDuration: toast.type === 'success' ? '5s' : '8s' }"
-                style="animation: toast-shrink linear forwards;"
+                class="toast-time absolute inset-x-0 bottom-0 h-0.5"
+                :class="
+                    toast.type === 'success' ? 'bg-success' : 'bg-destructive'
+                "
+                :style="{ animationDuration: `${toast.duration}ms` }"
+                aria-hidden="true"
             />
         </div>
     </TransitionGroup>
 </template>
-
 <style scoped>
-.toast-enter-active {
-    transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+.toasts {
+    --from: -1.5rem;
+    top: calc(env(safe-area-inset-top) + 1rem);
 }
+
+/*
+ * On a phone: just above the bottom bar, near the thumb. A window rises from
+ * there too, with its buttons at the bottom, so while one is open messages
+ * keep to the top.
+ */
+@media (width < 48rem) {
+    :global(
+        body:not(
+                :has(
+                    :is(
+                        [data-slot='dialog-content'],
+                        [data-slot='sheet-content']
+                    )[data-state='open']
+                )
+            )
+            .toasts
+    ) {
+        --from: 1.5rem;
+        top: auto;
+        bottom: calc(env(safe-area-inset-bottom) + 4.5rem);
+    }
+}
+
+.toast-enter-active {
+    transition:
+        transform 0.4s var(--ease-smooth),
+        opacity 0.25s;
+}
+
 .toast-leave-active {
-    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition:
+        transform 0.25s ease-in,
+        opacity 0.25s;
     position: absolute;
 }
+
 .toast-move {
-    transition: transform 0.4s cubic-bezier(0.22, 0.61, 0.36, 1);
+    transition: transform 0.35s var(--ease-smooth);
 }
-.toast-enter-from {
-    opacity: 0;
-    transform: translateY(-24px) scale(0.92) translateZ(0);
-}
+
+.toast-enter-from,
 .toast-leave-to {
     opacity: 0;
-    transform: scale(0.88) translateY(-12px) translateZ(0);
+    transform: translateY(var(--from));
 }
 
-.toast-item {
-    will-change: transform, opacity;
+.toast-time {
+    transform-origin: left;
+    animation: toast-time linear forwards;
 }
 
-@keyframes toast-shrink {
-    from {
-        width: 100%;
-    }
+[dir='rtl'] .toast-time {
+    transform-origin: right;
+}
+
+.toast-item:hover .toast-time,
+.toast-item:focus-within .toast-time {
+    animation-play-state: paused;
+}
+
+@keyframes toast-time {
     to {
-        width: 0%;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .toast-enter-active,
-    .toast-leave-active,
-    .toast-move {
-        transition: opacity 0.2s !important;
-    }
-    .toast-enter-from,
-    .toast-leave-to {
-        filter: none !important;
-        transform: none !important;
-        opacity: 0;
-    }
-    .toast-enter-to,
-    .toast-leave-from {
-        opacity: 1;
+        scale: 0 1;
     }
 }
 </style>

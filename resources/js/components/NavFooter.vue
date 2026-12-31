@@ -18,16 +18,11 @@ defineProps<Props>();
 </script>
 
 <template>
-    <SidebarGroup
-        :class="`group-data-[collapsible=icon]:p-0 ${$props.class || ''}`"
-    >
+    <SidebarGroup :class="`p-0 ${$props.class || ''}`">
         <SidebarGroupContent>
             <SidebarMenu>
                 <SidebarMenuItem v-for="item in items" :key="item.title">
-                    <SidebarMenuButton
-                        class="text-muted-foreground hover:text-foreground"
-                        as-child
-                    >
+                    <SidebarMenuButton size="sm" :tooltip="item.title" as-child>
                         <a
                             :href="toUrl(item.href)"
                             target="_blank"

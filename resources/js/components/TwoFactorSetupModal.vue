@@ -19,7 +19,7 @@ import { confirm } from '@/routes/two-factor';
 import { Form } from '@inertiajs/vue3';
 import { useClipboard } from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
-import { Check, Copy, Loader2, ScanLine } from 'lucide-vue-next';
+import { Check, Copy, Loader2 } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import LoadingSpinner from '@/components/LoadingSpinner.vue';
 
@@ -113,35 +113,6 @@ watch(
     <Dialog :open="isOpen" @update:open="isOpen = $event">
         <DialogContent class="sm:max-w-md">
             <DialogHeader class="flex items-center justify-center">
-                <div
-                    class="mb-3 w-auto rounded-full border border-border bg-card p-0.5 shadow-sm"
-                >
-                    <div
-                        class="relative overflow-hidden rounded-full border border-border bg-muted p-2.5"
-                    >
-                        <div
-                            class="absolute inset-0 grid grid-cols-5 opacity-50"
-                        >
-                            <div
-                                v-for="i in 5"
-                                :key="`col-${i}`"
-                                class="border-r border-border last:border-r-0"
-                            />
-                        </div>
-                        <div
-                            class="absolute inset-0 grid grid-rows-5 opacity-50"
-                        >
-                            <div
-                                v-for="i in 5"
-                                :key="`row-${i}`"
-                                class="border-b border-border last:border-b-0"
-                            />
-                        </div>
-                        <ScanLine
-                            class="relative z-20 size-6 text-foreground"
-                        />
-                    </div>
-                </div>
                 <DialogTitle>{{ modalConfig.title }}</DialogTitle>
                 <DialogDescription class="text-center">
                     {{ modalConfig.description }}
@@ -158,7 +129,7 @@ watch(
                             class="relative mx-auto flex max-w-md items-center overflow-hidden"
                         >
                             <div
-                                class="relative mx-auto aspect-square w-64 overflow-hidden rounded-lg border border-border"
+                                class="relative mx-auto aspect-square w-48 overflow-hidden rounded-lg border border-border"
                             >
                                 <div
                                     v-if="!qrCodeSvg"
@@ -168,7 +139,7 @@ watch(
                                 </div>
                                 <div
                                     v-else
-                                    class="relative z-10 overflow-hidden border p-5"
+                                    class="relative z-10 overflow-hidden bg-white p-3"
                                 >
                                     <div
                                         v-html="qrCodeSvg"
@@ -178,7 +149,7 @@ watch(
                             </div>
                         </div>
 
-                        <div class="flex w-full items-center space-x-5 rtl:space-x-reverse">
+                        <div class="flex w-full items-center gap-3">
                             <Button class="w-full" @click="handleModalNextStep">
                                 {{ modalConfig.buttonText }}
                             </Button>
@@ -190,13 +161,15 @@ watch(
                             <div
                                 class="absolute inset-0 top-1/2 h-px w-full bg-border"
                             />
-                            <span class="relative bg-card px-2 py-1"
+                            <span
+                                class="relative bg-card px-2 text-xs text-muted-foreground"
                                 >{{ t('two_factor.or_enter_manually') }}</span
                             >
                         </div>
 
                         <div
-                            class="flex w-full items-center justify-center space-x-2 rtl:space-x-reverse"
+                            dir="ltr"
+                            class="flex w-full items-center justify-center"
                         >
                             <div
                                 class="flex w-full items-stretch overflow-hidden rounded-xl border border-border"
@@ -212,15 +185,17 @@ watch(
                                         type="text"
                                         readonly
                                         :value="manualSetupKey"
-                                        class="h-full w-full bg-background p-3 text-foreground"
+                                        class="h-10 w-full min-w-0 bg-card px-3 font-mono text-base"
                                     />
                                     <button
+                                        type="button"
+                                        :aria-label="t('two_factor.copy_key')"
                                         @click="copy(manualSetupKey || '')"
-                                        class="relative block h-auto border-l border-border px-3 hover:bg-muted rtl:border-l-0 rtl:border-r"
+                                        class="relative block h-auto border-s border-border px-3 hover:bg-muted"
                                     >
                                         <Check
                                             v-if="copied"
-                                            class="w-4 text-green-500"
+                                            class="w-4 text-success"
                                         />
                                         <Copy v-else class="w-4" />
                                     </button>
@@ -233,6 +208,7 @@ watch(
                 <template v-else>
                     <Form
                         v-bind="confirm.form()"
+                        error-bag="confirmTwoFactorAuthentication"
                         reset-on-error
                         @finish="code = []"
                         @success="isOpen = false"
@@ -251,32 +227,33 @@ watch(
                                     placeholder="○"
                                     v-model="code"
                                     type="number"
+                                    dir="ltr"
                                     otp
+                                    class="w-full justify-center"
                                 >
-                                    <PinInputGroup>
+                                    <PinInputGroup
+                                        class="w-full max-w-80 gap-1.5"
+                                    >
                                         <PinInputSlot
                                             autofocus
                                             v-for="(id, index) in 6"
                                             :key="id"
                                             :index="index"
                                             :disabled="processing"
+                                            class="pub-input h-11 w-full min-w-0 rounded-lg border border-input bg-card text-lg font-medium"
                                         />
                                     </PinInputGroup>
                                 </PinInput>
-                                <InputError
-                                    :message="
-                                        errors?.confirmTwoFactorAuthentication
-                                            ?.code
-                                    "
-                                />
+                                <InputError :message="errors.code" />
                             </div>
 
-                            <div class="flex w-full items-center space-x-5 rtl:space-x-reverse">
+                            <div class="flex w-full items-center gap-3">
                                 <Button
                                     type="button"
                                     variant="outline"
                                     class="w-auto flex-1"
                                     @click="showVerificationStep = false"
+                                    :loading="processing"
                                     :disabled="processing"
                                 >
                                     {{ t('two_factor.back') }}
@@ -288,8 +265,15 @@ watch(
                                         processing || codeValue.length < 6
                                     "
                                 >
-                                    <LoadingSpinner v-if="processing" class="w-4 h-4 me-2" />
-                                    {{ processing ? t('two_factor.confirming') : t('two_factor.confirm') }}
+                                    <LoadingSpinner
+                                        v-if="processing"
+                                        class="me-2 h-4 w-4"
+                                    />
+                                    {{
+                                        processing
+                                            ? t('two_factor.confirming')
+                                            : t('two_factor.confirm')
+                                    }}
                                 </Button>
                             </div>
                         </div>
