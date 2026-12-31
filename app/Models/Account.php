@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasCustomId;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -28,6 +30,7 @@ class Account extends Model
     {
         return now()->format('ym');
     }
+
     protected $fillable = [
         'user_id',
         'currency_id',
@@ -61,7 +64,7 @@ class Account extends Model
         });
 
         static::creating(function ($account) {
-            if (Auth::check() && !$account->user_id) {
+            if (Auth::check() && ! $account->user_id) {
                 $account->user_id = Auth::id();
             }
         });
@@ -92,6 +95,7 @@ class Account extends Model
                 ])->all();
                 Activity::log('updated', $account, Auth::user(), "Updated account '{$account->name}'", [
                     'changes' => $changes,
+                    'before' => array_intersect_key($account->getRawOriginal(), $changes),
                 ]);
             }
         });
@@ -101,6 +105,32 @@ class Account extends Model
                 Activity::log('deleted', $account, Auth::user(), "Deleted account '{$account->name}'");
             }
         });
+    }
+
+    /**
+     * The signed-in user's accounts to pick from in a form or filter. No figures.
+     *
+     * @return Collection<int, Account>
+     */
+    public static function choices(): Collection
+    {
+        return static::query()
+            ->with('currency:'.Currency::SHOWN)
+            ->where('user_id', Auth::id())
+            ->orderBy('name')
+            ->get(['id', 'name', 'currency_id', 'is_active']);
+    }
+
+    /**
+     * An inactive account keeps its history as it is: nothing can be added,
+     * changed or removed until it is active again.
+     */
+    public static function anyInactive(?string ...$accountIds): bool
+    {
+        return static::query()
+            ->whereKey(array_filter($accountIds))
+            ->where('is_active', false)
+            ->exists();
     }
 
     /**
@@ -148,26 +178,28 @@ class Account extends Model
      */
     public function updateBalance(): void
     {
-        $transactionSum = $this->transactions()
-            ->selectRaw('SUM(CASE 
-                WHEN type = "income" THEN amount 
-                WHEN type = "expense" THEN -amount 
-                WHEN type = "transfer" THEN -amount 
-                ELSE 0 
-            END) as total')
-            ->value('total') ?? 0;
+        $this->update(['balance' => $this->initial_balance + $this->netMovement()]);
+    }
 
-        // For incoming transfers, use converted_amount if it's a cross-currency transfer
-        $transferInSum = $this->transferTransactions()
+    /**
+     * What came in less what went out, added up by the database.
+     *
+     * @param  (Closure(Builder<Transaction>): mixed)|null  $only  narrows down which entries count
+     */
+    public function netMovement(?Closure $only = null): float
+    {
+        $own = $this->transactions()->getQuery()
+            ->when($only, $only)
+            ->selectRaw("SUM(CASE WHEN type = 'income' THEN amount ELSE -amount END) as total")
+            ->value('total');
+
+        // Across currencies, what arrived is the converted amount.
+        $received = $this->transferTransactions()->getQuery()
             ->where('type', 'transfer')
-            ->selectRaw('SUM(CASE 
-                WHEN converted_amount IS NOT NULL THEN converted_amount 
-                ELSE amount 
-            END) as total')
-            ->value('total') ?? 0;
+            ->when($only, $only)
+            ->selectRaw('SUM(COALESCE(converted_amount, amount)) as total')
+            ->value('total');
 
-        $this->update([
-            'balance' => $this->initial_balance + $transactionSum + $transferInSum
-        ]);
+        return round((float) $own + (float) $received, 4);
     }
 }

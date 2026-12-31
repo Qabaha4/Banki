@@ -4,8 +4,8 @@ namespace App\Models;
 
 use App\Models\Concerns\HasCustomId;
 use Carbon\Carbon;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Auth;
@@ -13,6 +13,17 @@ use Illuminate\Support\Facades\Auth;
 class Transaction extends Model
 {
     use HasCustomId, HasFactory;
+
+    /**
+     * What a row shows about its accounts. Balances are not part of it, so
+     * a list cannot give away one that is locked or hidden.
+     */
+    public const PARTIES = [
+        'account:id,name,type,currency_id,is_active',
+        'account.currency:'.Currency::SHOWN,
+        'transferToAccount:id,name,type,currency_id,is_active',
+        'transferToAccount.currency:'.Currency::SHOWN,
+    ];
 
     public static function customIdPrefix(): string
     {
@@ -58,7 +69,7 @@ class Transaction extends Model
      */
     public function getTransactionDateAttribute($value)
     {
-        if (!$value) {
+        if (! $value) {
             return null;
         }
 
@@ -66,7 +77,6 @@ class Transaction extends Model
             ->setTimezone(config('app.timezone')) // Convert to app timezone
             ->toISOString(); // Return as ISO string for frontend
     }
-
 
     /**
      * Global scope to automatically filter by authenticated user (tenant scoping)
@@ -80,7 +90,7 @@ class Transaction extends Model
         });
 
         static::creating(function ($transaction) {
-            if (Auth::check() && !$transaction->user_id) {
+            if (Auth::check() && ! $transaction->user_id) {
                 $transaction->user_id = Auth::id();
             }
         });
@@ -99,7 +109,10 @@ class Transaction extends Model
             }
 
             if (Auth::check()) {
-                Activity::log('created', $transaction, Auth::user(), "Created {$transaction->type} of \${$transaction->amount}", [
+                $currency = $transaction->account?->currency?->code;
+
+                Activity::log('created', $transaction, Auth::user(), trim("Created {$transaction->type} of {$currency} {$transaction->amount}"), [
+                    'currency' => $currency,
                     'account_id' => $transaction->account_id,
                     'account_name' => $transaction->account?->name,
                     'amount' => $transaction->amount,
@@ -160,6 +173,7 @@ class Transaction extends Model
                 }
                 Activity::log('updated', $transaction, Auth::user(), "Updated transaction #{$transaction->id}", [
                     'changes' => $changes,
+                    'before' => array_intersect_key($transaction->getRawOriginal(), $changes),
                     'account_id' => $transaction->account_id,
                     'account_name' => $transaction->account?->name,
                     'amount' => $transaction->amount,
@@ -216,6 +230,47 @@ class Transaction extends Model
     }
 
     /**
+     * @param  Builder<Transaction>  $query
+     * @return Builder<Transaction>
+     */
+    public function scopeWithParties(Builder $query): Builder
+    {
+        return $query->with(self::PARTIES);
+    }
+
+    /**
+     * Everything that moved money in or out of an account.
+     *
+     * @param  Builder<Transaction>  $query
+     * @return Builder<Transaction>
+     */
+    public function scopeInvolving(Builder $query, Account $account): Builder
+    {
+        return $query->where(fn (Builder $entry) => $entry
+            ->where('account_id', $account->id)
+            ->orWhere('transfer_to_account_id', $account->id));
+    }
+
+    /**
+     * Leaves out entries that only involve the given accounts. A transfer with
+     * one side elsewhere stays: it is part of that other account's history.
+     *
+     * @param  array<int, string>  $accountIds
+     */
+    public function scopeOutsideAccounts(Builder $query, array $accountIds): Builder
+    {
+        if ($accountIds === []) {
+            return $query;
+        }
+
+        return $query->where(fn (Builder $visible) => $visible
+            ->whereNotIn('account_id', $accountIds)
+            ->orWhere(fn (Builder $transfer) => $transfer
+                ->whereNotNull('transfer_to_account_id')
+                ->whereNotIn('transfer_to_account_id', $accountIds)));
+    }
+
+    /**
      * Scope for income transactions
      */
     public function scopeIncome($query)
@@ -244,12 +299,12 @@ class Transaction extends Model
      */
     public function isCrossCurrencyTransfer(): bool
     {
-        if ($this->type !== 'transfer' || !$this->transfer_to_account_id) {
+        if ($this->type !== 'transfer' || ! $this->transfer_to_account_id) {
             return false;
         }
 
         $this->load(['account.currency', 'transferToAccount.currency']);
-        
+
         return $this->account->currency_id !== $this->transferToAccount->currency_id;
     }
 
@@ -262,7 +317,7 @@ class Transaction extends Model
         if ($this->isCrossCurrencyTransfer() && $this->converted_amount) {
             return (float) $this->converted_amount;
         }
-        
+
         return (float) $this->amount;
     }
 
@@ -271,10 +326,10 @@ class Transaction extends Model
      */
     public function calculateExchangeRate(): ?float
     {
-        if (!$this->converted_amount || !$this->amount) {
+        if (! $this->converted_amount || ! $this->amount) {
             return null;
         }
-        
+
         return (float) $this->converted_amount / (float) $this->amount;
     }
 }

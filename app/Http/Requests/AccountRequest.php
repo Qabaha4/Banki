@@ -42,10 +42,9 @@ class AccountRequest extends FormRequest
         return [
             'name' => $nameRule,
             'currency_id' => 'required|exists:currencies,id',
-            'type' => 'required|in:checking,savings,credit,investment',
+            'type' => 'required|in:checking,savings,credit,investment,cash,other',
             'initial_balance' => 'nullable|numeric|min:0',
             'description' => 'nullable|string|max:1000',
-            'is_active' => 'boolean',
             'is_locked' => 'boolean',
             'hide_balance' => 'boolean',
             'passcode' => 'nullable|string|max:6',
@@ -69,7 +68,7 @@ class AccountRequest extends FormRequest
             'initial_balance.min' => 'Initial balance cannot be less than -999,999,999.99.',
             'initial_balance.max' => 'Initial balance cannot be more than 999,999,999.99.',
             'initial_balance.regex' => 'Initial balance can have at most 4 decimal places.',
-            'description.max' => 'Description cannot exceed 500 characters.'
+            'description.max' => 'Description cannot exceed 500 characters.',
         ];
     }
 
@@ -81,7 +80,6 @@ class AccountRequest extends FormRequest
         return [
             'currency_id' => 'currency',
             'initial_balance' => 'initial balance',
-            'is_active' => 'active status'
         ];
     }
 
@@ -91,14 +89,14 @@ class AccountRequest extends FormRequest
     public function getValidatedDataForCreation(): array
     {
         $validated = $this->validated();
-        
+
         // Set required fields for creation
         $validated['user_id'] = Auth::id();
         $validated['balance'] = $validated['initial_balance'] ?? 0;
-        $validated['is_active'] = $validated['is_active'] ?? true;
+        $validated['is_active'] = true;
 
         // Ensure initial_balance defaults to 0 if not provided
-        if (!isset($validated['initial_balance'])) {
+        if (! isset($validated['initial_balance'])) {
             $validated['initial_balance'] = 0;
         }
 
@@ -111,10 +109,10 @@ class AccountRequest extends FormRequest
     public function getValidatedDataForUpdate(): array
     {
         $validated = $this->validated();
-        
+
         // Remove fields that shouldn't be updated
         unset($validated['initial_balance'], $validated['user_id'], $validated['passcode']);
-        
+
         return $validated;
     }
 }

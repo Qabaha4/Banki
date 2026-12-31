@@ -3,24 +3,32 @@
 namespace Database\Seeders;
 
 use App\Models\User;
-// use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Seed the application's database.
+     * Seed the application's database. Safe to run more than once.
      */
     public function run(): void
     {
-        // Seed currencies first (global data)
         $this->call(CurrencySeeder::class);
 
-        // User::factory(10)->create();
+        // The people below have a password anyone can guess.
+        if (app()->isProduction()) {
+            return;
+        }
 
-        User::factory()->create([
+        $this->call(AdminUserSeeder::class);
+
+        // Nothing in it yet, to see the app as a new person does.
+        User::withTrashed()->firstOrCreate(['email' => 'test@example.com'], [
             'name' => 'Test User',
-            'email' => 'test@example.com',
+            'password' => Hash::make('password'),
+            'email_verified_at' => now(),
         ]);
+
+        $this->call(DemoSeeder::class);
     }
 }

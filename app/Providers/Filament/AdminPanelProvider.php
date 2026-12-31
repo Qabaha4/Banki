@@ -17,7 +17,7 @@ use Filament\Widgets\AccountWidget;
 use Filament\Widgets\FilamentInfoWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
-use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
@@ -35,8 +35,9 @@ class AdminPanelProvider extends PanelProvider
             ->brandLogo(asset('apple-touch-icon.svg'))
             ->brandLogoHeight('2rem')
             ->favicon(asset('apple-touch-icon.svg'))
+            ->font('Readex Pro')
             ->colors([
-                'primary' => Color::Violet,
+                'primary' => Color::hex('#0f6b5c'),
                 // 'danger' => Color::Red,
                 // 'gray' => Color::Slate,
                 // 'info' => Color::Blue,
@@ -59,7 +60,7 @@ class AdminPanelProvider extends PanelProvider
                 StartSession::class,
                 AuthenticateSession::class,
                 ShareErrorsFromSession::class,
-                VerifyCsrfToken::class,
+                PreventRequestForgery::class,
                 SubstituteBindings::class,
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
@@ -80,9 +81,9 @@ class AdminPanelProvider extends PanelProvider
                     ->sort(-1),
             ])
             ->userMenuItems([
-                'profile' => \Filament\Navigation\MenuItem::make()
+                'profile' => MenuItem::make()
                     ->label('Profile')
-                    ->url(fn(): string => route('filament.admin.auth.profile'))
+                    ->url(fn (): string => route('filament.admin.auth.profile'))
                     ->icon('heroicon-m-user-circle'),
 
             ])

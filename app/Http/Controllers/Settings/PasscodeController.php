@@ -31,6 +31,7 @@ class PasscodeController extends Controller
 
         $user->update([
             'passcode_hash' => Hash::make($request->passcode),
+            'passcode_length' => strlen($request->passcode),
         ]);
 
         Activity::log(
@@ -42,7 +43,7 @@ class PasscodeController extends Controller
             'passcode'
         );
 
-        return back()->with('success', 'Passcode set successfully.');
+        return back()->with('success', __('Passcode set successfully.'));
     }
 
     public function destroy(Request $request): RedirectResponse
@@ -54,25 +55,26 @@ class PasscodeController extends Controller
         $user = $request->user();
         $user->update([
             'passcode_hash' => null,
+            'passcode_length' => null,
         ]);
 
         Activity::log('passcode_disabled', null, $user, 'Disabled app passcode', null, 'passcode');
 
-        return back()->with('success', 'Passcode disabled successfully.');
+        return back()->with('success', __('Passcode disabled successfully.'));
     }
 
     public function toggleDashboardBalance(Request $request, PasscodeService $passcodeService): RedirectResponse
     {
         $user = $request->user();
         $currentlyHidden = (bool) $user->hide_dashboard_balance;
-        $wantHidden = $request->boolean('hidden', !$currentlyHidden);
+        $wantHidden = $request->boolean('hidden', ! $currentlyHidden);
 
-        if (!$wantHidden && $currentlyHidden && $passcodeService->hasPasscode()) {
+        if (! $wantHidden && $currentlyHidden && $passcodeService->hasPasscode()) {
             $request->validate([
                 'passcode' => ['required', 'string'],
             ]);
 
-            if (!$passcodeService->verify($request->passcode)) {
+            if (! $passcodeService->verify($request->passcode)) {
                 return back()->withErrors(['passcode' => 'Invalid passcode.']);
             }
 
