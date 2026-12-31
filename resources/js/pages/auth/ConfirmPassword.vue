@@ -1,56 +1,43 @@
 <script setup lang="ts">
-import InputError from '@/components/InputError.vue';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import AuthField from '@/components/auth/AuthField.vue';
+import AuthSubmit from '@/components/auth/AuthSubmit.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import { store } from '@/routes/password/confirm';
 import { Form, Head } from '@inertiajs/vue3';
-import { LoaderCircle } from 'lucide-vue-next';
+import { useI18n } from 'vue-i18n';
+
+const { t } = useI18n();
 </script>
 
 <template>
     <AuthLayout
-        title="Confirm your password"
-        description="This is a secure area of the application. Please confirm your password before continuing."
+        :title="t('public.auth.confirm_title')"
+        :description="t('public.auth.confirm_body')"
     >
-        <Head title="Confirm password" />
+        <Head :title="t('public.meta.confirm')" />
 
         <Form
             v-bind="store.form()"
             reset-on-success
             v-slot="{ errors, processing }"
+            class="grid gap-4"
         >
-            <div class="space-y-6">
-                <div class="grid gap-2">
-                    <Label htmlFor="password">Password</Label>
-                    <Input
-                        id="password"
-                        type="password"
-                        name="password"
-                        class="mt-1 block w-full"
-                        required
-                        autocomplete="current-password"
-                        autofocus
-                    />
+            <AuthField
+                name="password"
+                type="password"
+                :label="t('public.auth.password')"
+                :error="errors.password"
+                autocomplete="current-password"
+                required
+                autofocus
+            />
 
-                    <InputError :message="errors.password" />
-                </div>
-
-                <div class="flex items-center">
-                    <Button
-                        class="w-full"
-                        :disabled="processing"
-                        data-test="confirm-password-button"
-                    >
-                        <LoaderCircle
-                            v-if="processing"
-                            class="h-4 w-4 animate-spin"
-                        />
-                        Confirm Password
-                    </Button>
-                </div>
-            </div>
+            <AuthSubmit
+                :processing="processing"
+                data-test="confirm-password-button"
+            >
+                {{ t('public.auth.confirm_button') }}
+            </AuthSubmit>
         </Form>
     </AuthLayout>
 </template>

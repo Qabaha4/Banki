@@ -1,18 +1,23 @@
 <script setup lang="ts">
 import HeadingSmall from '@/components/HeadingSmall.vue';
 import TwoFactorRecoveryCodes from '@/components/TwoFactorRecoveryCodes.vue';
-import TwoFactorSetupModal from '@/components/TwoFactorSetupModal.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useTwoFactorAuth } from '@/composables/useTwoFactorAuth';
+import { onDemand } from '@/lib/onDemand';
 import AppLayout from '@/layouts/AppLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
 import { disable, enable, show } from '@/routes/two-factor';
 import { BreadcrumbItem } from '@/types';
-import { Form, Head } from '@inertiajs/vue3';
+import { Form } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
-import { ShieldBan, ShieldCheck } from 'lucide-vue-next';
+import { ShieldBan, ShieldCheck } from '@lucide/vue';
 import { onUnmounted, ref } from 'vue';
+
+const TwoFactorSetupModal = onDemand(
+    () => import('@/components/TwoFactorSetupModal.vue'),
+    'isOpen',
+);
 
 interface Props {
     requiresConfirmation?: boolean;
@@ -43,7 +48,6 @@ onUnmounted(() => {
 
 <template>
     <AppLayout :breadcrumbs="breadcrumbs">
-        <Head :title="t('two_factor.title')" />
         <SettingsLayout>
             <div class="space-y-6">
                 <HeadingSmall
@@ -53,11 +57,13 @@ onUnmounted(() => {
 
                 <div
                     v-if="!twoFactorEnabled"
-                    class="flex flex-col items-start justify-start space-y-4"
+                    class="page-in flex flex-col items-start justify-start space-y-4"
                 >
-                    <Badge variant="destructive">{{ t('two_factor.disabled') }}</Badge>
+                    <Badge variant="secondary">{{
+                        t('two_factor.disabled')
+                    }}</Badge>
 
-                    <p class="text-muted-foreground">
+                    <p class="text-sm text-muted-foreground">
                         {{ t('two_factor.enable_description') }}
                     </p>
 
@@ -66,7 +72,9 @@ onUnmounted(() => {
                             v-if="hasSetupData"
                             @click="showSetupModal = true"
                         >
-                            <ShieldCheck class="me-2 h-4 w-4" />{{ t('two_factor.continue_setup') }}
+                            <ShieldCheck aria-hidden="true" />{{
+                                t('two_factor.continue_setup')
+                            }}
                         </Button>
                         <Form
                             v-else
@@ -74,8 +82,14 @@ onUnmounted(() => {
                             @success="showSetupModal = true"
                             #default="{ processing }"
                         >
-                            <Button type="submit" :disabled="processing">
-                                <ShieldCheck class="me-2 h-4 w-4" />{{ t('two_factor.enable_2fa') }}</Button
+                            <Button
+                                type="submit"
+                                :loading="processing"
+                                :disabled="processing"
+                            >
+                                <ShieldCheck aria-hidden="true" />{{
+                                    t('two_factor.enable_2fa')
+                                }}</Button
                             ></Form
                         >
                     </div>
@@ -83,11 +97,13 @@ onUnmounted(() => {
 
                 <div
                     v-else
-                    class="flex flex-col items-start justify-start space-y-4"
+                    class="page-in flex flex-col items-start justify-start space-y-4"
                 >
-                    <Badge variant="default">{{ t('two_factor.enabled') }}</Badge>
+                    <Badge variant="default">{{
+                        t('two_factor.enabled')
+                    }}</Badge>
 
-                    <p class="text-muted-foreground">
+                    <p class="text-sm text-muted-foreground">
                         {{ t('two_factor.enabled_description') }}
                     </p>
 
@@ -96,11 +112,13 @@ onUnmounted(() => {
                     <div class="relative inline">
                         <Form v-bind="disable.form()" #default="{ processing }">
                             <Button
-                                variant="destructive"
+                                variant="outline"
+                                class="text-destructive hover:text-destructive"
                                 type="submit"
+                                :loading="processing"
                                 :disabled="processing"
                             >
-                                <ShieldBan class="me-2 h-4 w-4" />
+                                <ShieldBan aria-hidden="true" />
                                 {{ t('two_factor.disable_2fa') }}
                             </Button>
                         </Form>
