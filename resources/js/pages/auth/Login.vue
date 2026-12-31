@@ -1,109 +1,92 @@
 <script setup lang="ts">
 import AuthenticatedSessionController from '@/actions/App/Http/Controllers/Auth/AuthenticatedSessionController';
-import InputError from '@/components/InputError.vue';
-import TextLink from '@/components/TextLink.vue';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import AuthBase from '@/layouts/AuthLayout.vue';
-import { register } from '@/routes';
+import AuthField from '@/components/auth/AuthField.vue';
+import AuthStatus from '@/components/auth/AuthStatus.vue';
+import AuthSubmit from '@/components/auth/AuthSubmit.vue';
+import AuthTabs from '@/components/auth/AuthTabs.vue';
+import AuthLayout from '@/layouts/AuthLayout.vue';
 import { request } from '@/routes/password';
-import { Form, Head } from '@inertiajs/vue3';
-import { LoaderCircle } from 'lucide-vue-next';
+import { Form, Head, Link } from '@inertiajs/vue3';
+import { LockKeyhole, Mail } from '@lucide/vue';
+import { useI18n } from 'vue-i18n';
 
 defineProps<{
     status?: string;
     canResetPassword: boolean;
 }>();
+
+const { t } = useI18n();
 </script>
 
 <template>
-    <AuthBase
-        title="Log in to your account"
-        description="Enter your email and password below to log in"
+    <AuthLayout
+        :title="t('public.auth.login_title')"
+        :description="t('public.auth.login_body')"
     >
-        <Head title="Log in" />
+        <Head :title="t('public.meta.login')" />
 
-        <div
-            v-if="status"
-            class="mb-4 text-center text-sm font-medium text-green-600"
-        >
-            {{ status }}
-        </div>
+        <template #above>
+            <AuthTabs current="login" />
+        </template>
+
+        <AuthStatus v-if="status" class="mb-5">{{ status }}</AuthStatus>
 
         <Form
             v-bind="AuthenticatedSessionController.store.form()"
             :reset-on-success="['password']"
             v-slot="{ errors, processing }"
-            class="flex flex-col gap-6"
+            class="grid gap-4"
         >
-            <div class="grid gap-6">
-                <div class="grid gap-2">
-                    <Label for="email">Email address</Label>
-                    <Input
-                        id="email"
-                        type="email"
-                        name="email"
-                        required
-                        autofocus
-                        :tabindex="1"
-                        autocomplete="email"
-                        placeholder="email@example.com"
-                    />
-                    <InputError :message="errors.email" />
-                </div>
+            <AuthField
+                name="email"
+                type="email"
+                :icon="Mail"
+                :label="t('public.auth.email')"
+                :error="errors.email"
+                autocomplete="email"
+                placeholder="you@example.com"
+                required
+                autofocus
+            />
 
-                <div class="grid gap-2">
-                    <div class="flex items-center justify-between">
-                        <Label for="password">Password</Label>
-                        <TextLink
-                            v-if="canResetPassword"
-                            :href="request()"
-                            class="text-sm"
-                            :tabindex="5"
-                        >
-                            Forgot password?
-                        </TextLink>
-                    </div>
-                    <Input
-                        id="password"
-                        type="password"
-                        name="password"
-                        required
-                        :tabindex="2"
-                        autocomplete="current-password"
-                        placeholder="Password"
-                    />
-                    <InputError :message="errors.password" />
-                </div>
+            <AuthField
+                name="password"
+                type="password"
+                :icon="LockKeyhole"
+                :label="t('public.auth.password')"
+                :error="errors.password"
+                autocomplete="current-password"
+                required
+            />
 
-                <div class="flex items-center justify-between">
-                    <Label for="remember" class="flex items-center space-x-3">
-                        <Checkbox id="remember" name="remember" :tabindex="3" />
-                        <span>Remember me</span>
-                    </Label>
-                </div>
-
-                <Button
-                    type="submit"
-                    class="mt-4 w-full"
-                    :tabindex="4"
-                    :disabled="processing"
-                    data-test="login-button"
+            <div class="flex flex-wrap items-center justify-between gap-x-4">
+                <label
+                    class="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm"
                 >
-                    <LoaderCircle
-                        v-if="processing"
-                        class="h-4 w-4 animate-spin"
+                    <input
+                        type="checkbox"
+                        name="remember"
+                        class="tick size-4"
                     />
-                    Log in
-                </Button>
+                    {{ t('public.auth.remember') }}
+                </label>
+                <Link
+                    v-if="canResetPassword"
+                    :href="request()"
+                    view-transition
+                    class="pub-link inline-flex min-h-10 items-center text-sm"
+                >
+                    {{ t('public.auth.forgot') }}
+                </Link>
             </div>
 
-            <div class="text-center text-sm text-muted-foreground">
-                Don't have an account?
-                <TextLink :href="register()" :tabindex="5">Sign up</TextLink>
-            </div>
+            <AuthSubmit
+                :processing="processing"
+                :processing-label="t('public.auth.signing_in')"
+                data-test="login-button"
+            >
+                {{ t('public.auth.sign_in') }}
+            </AuthSubmit>
         </Form>
-    </AuthBase>
+    </AuthLayout>
 </template>

@@ -1,37 +1,29 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
-import { useI18n } from 'vue-i18n';
-
 import AppearanceTabs from '@/components/AppearanceTabs.vue';
 import HeadingSmall from '@/components/HeadingSmall.vue';
-import { type BreadcrumbItem } from '@/types';
-
 import AppLayout from '@/layouts/AppLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
 import { edit } from '@/routes/appearance';
+import { type BreadcrumbItem } from '@/types';
+import { useI18n } from 'vue-i18n';
 
 const { t } = useI18n();
 
-const breadcrumbItems: BreadcrumbItem[] = [
-    {
-        title: t('appearance.title'),
-        href: edit().url,
-    },
+const breadcrumbs: BreadcrumbItem[] = [
+    { title: t('appearance.title'), href: edit().url },
 ];
 </script>
 
 <template>
-    <AppLayout :breadcrumbs="breadcrumbItems">
-        <Head :title="t('appearance.title')" />
-
+    <AppLayout :breadcrumbs="breadcrumbs">
         <SettingsLayout>
-            <div class="space-y-6">
+            <section class="space-y-5">
                 <HeadingSmall
                     :title="t('appearance.title')"
                     :description="t('appearance.description')"
                 />
                 <AppearanceTabs />
-            </div>
+            </section>
         </SettingsLayout>
     </AppLayout>
 </template>

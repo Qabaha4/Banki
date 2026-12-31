@@ -1,92 +1,69 @@
 <script setup lang="ts">
 import NewPasswordController from '@/actions/App/Http/Controllers/Auth/NewPasswordController';
-import InputError from '@/components/InputError.vue';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import AuthField from '@/components/auth/AuthField.vue';
+import AuthSubmit from '@/components/auth/AuthSubmit.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import { Form, Head } from '@inertiajs/vue3';
-import { LoaderCircle } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 
-const props = defineProps<{
+defineProps<{
     token: string;
     email: string;
 }>();
 
-const inputEmail = ref(props.email);
+const { t } = useI18n();
 </script>
 
 <template>
     <AuthLayout
-        title="Reset password"
-        description="Please enter your new password below"
+        :title="t('public.auth.reset_title')"
+        :description="t('public.auth.reset_body')"
     >
-        <Head title="Reset password" />
+        <Head :title="t('public.meta.reset')" />
 
         <Form
             v-bind="NewPasswordController.store.form()"
             :transform="(data) => ({ ...data, token, email })"
             :reset-on-success="['password', 'password_confirmation']"
             v-slot="{ errors, processing }"
+            class="grid gap-4"
         >
-            <div class="grid gap-6">
-                <div class="grid gap-2">
-                    <Label for="email">Email</Label>
-                    <Input
-                        id="email"
-                        type="email"
-                        name="email"
-                        autocomplete="email"
-                        v-model="inputEmail"
-                        class="mt-1 block w-full"
-                        readonly
-                    />
-                    <InputError :message="errors.email" class="mt-2" />
-                </div>
+            <AuthField
+                name="email"
+                type="email"
+                :label="t('public.auth.email')"
+                :error="errors.email"
+                :value="email"
+                autocomplete="email"
+                readonly
+            />
 
-                <div class="grid gap-2">
-                    <Label for="password">Password</Label>
-                    <Input
-                        id="password"
-                        type="password"
-                        name="password"
-                        autocomplete="new-password"
-                        class="mt-1 block w-full"
-                        autofocus
-                        placeholder="Password"
-                    />
-                    <InputError :message="errors.password" />
-                </div>
+            <AuthField
+                name="password"
+                type="password"
+                :label="t('public.auth.password')"
+                :error="errors.password"
+                :hint="t('password_field.password_hint')"
+                autocomplete="new-password"
+                required
+                autofocus
+            />
 
-                <div class="grid gap-2">
-                    <Label for="password_confirmation">
-                        Confirm Password
-                    </Label>
-                    <Input
-                        id="password_confirmation"
-                        type="password"
-                        name="password_confirmation"
-                        autocomplete="new-password"
-                        class="mt-1 block w-full"
-                        placeholder="Confirm password"
-                    />
-                    <InputError :message="errors.password_confirmation" />
-                </div>
+            <AuthField
+                name="password_confirmation"
+                type="password"
+                :label="t('public.auth.confirm_password')"
+                :error="errors.password_confirmation"
+                autocomplete="new-password"
+                required
+            />
 
-                <Button
-                    type="submit"
-                    class="mt-4 w-full"
-                    :disabled="processing"
-                    data-test="reset-password-button"
-                >
-                    <LoaderCircle
-                        v-if="processing"
-                        class="h-4 w-4 animate-spin"
-                    />
-                    Reset password
-                </Button>
-            </div>
+            <AuthSubmit
+                :processing="processing"
+                data-test="reset-password-button"
+            >
+                {{ t('public.auth.reset_button') }}
+            </AuthSubmit>
         </Form>
     </AuthLayout>
 </template>

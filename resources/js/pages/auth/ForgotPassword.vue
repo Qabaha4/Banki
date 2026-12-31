@@ -1,71 +1,58 @@
 <script setup lang="ts">
 import PasswordResetLinkController from '@/actions/App/Http/Controllers/Auth/PasswordResetLinkController';
-import InputError from '@/components/InputError.vue';
-import TextLink from '@/components/TextLink.vue';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import AuthField from '@/components/auth/AuthField.vue';
+import AuthStatus from '@/components/auth/AuthStatus.vue';
+import AuthSubmit from '@/components/auth/AuthSubmit.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import { login } from '@/routes';
-import { Form, Head } from '@inertiajs/vue3';
-import { LoaderCircle } from 'lucide-vue-next';
+import { Form, Head, Link } from '@inertiajs/vue3';
+import { useI18n } from 'vue-i18n';
 
 defineProps<{
     status?: string;
 }>();
+
+const { t } = useI18n();
 </script>
 
 <template>
     <AuthLayout
-        title="Forgot password"
-        description="Enter your email to receive a password reset link"
+        :title="t('public.auth.forgot_title')"
+        :description="t('public.auth.forgot_body')"
     >
-        <Head title="Forgot password" />
+        <Head :title="t('public.meta.forgot')" />
 
-        <div
-            v-if="status"
-            class="mb-4 text-center text-sm font-medium text-green-600"
+        <AuthStatus v-if="status" class="mb-6">{{ status }}</AuthStatus>
+
+        <Form
+            v-bind="PasswordResetLinkController.store.form()"
+            v-slot="{ errors, processing }"
+            class="grid gap-4"
         >
-            {{ status }}
-        </div>
+            <AuthField
+                name="email"
+                type="email"
+                :label="t('public.auth.email')"
+                :error="errors.email"
+                autocomplete="email"
+                placeholder="you@example.com"
+                required
+                autofocus
+            />
 
-        <div class="space-y-6">
-            <Form
-                v-bind="PasswordResetLinkController.store.form()"
-                v-slot="{ errors, processing }"
+            <AuthSubmit
+                :processing="processing"
+                data-test="email-password-reset-link-button"
             >
-                <div class="grid gap-2">
-                    <Label for="email">Email address</Label>
-                    <Input
-                        id="email"
-                        type="email"
-                        name="email"
-                        autocomplete="off"
-                        autofocus
-                        placeholder="email@example.com"
-                    />
-                    <InputError :message="errors.email" />
-                </div>
+                {{ t('public.auth.send_link') }}
+            </AuthSubmit>
+        </Form>
 
-                <div class="my-6 flex items-center justify-start">
-                    <Button
-                        class="w-full"
-                        :disabled="processing"
-                        data-test="email-password-reset-link-button"
-                    >
-                        <LoaderCircle
-                            v-if="processing"
-                            class="h-4 w-4 animate-spin"
-                        />
-                        Email password reset link
-                    </Button>
-                </div>
-            </Form>
-
-            <div class="space-x-1 text-center text-sm text-muted-foreground">
-                <span>Or, return to</span>
-                <TextLink :href="login()">log in</TextLink>
-            </div>
-        </div>
+        <p class="mt-5 text-center text-sm text-muted-foreground">
+            {{ t('public.auth.remembered') }}
+            <Link :href="login()" view-transition class="pub-link">
+                {{ t('public.auth.sign_in') }}
+            </Link>
+        </p>
     </AuthLayout>
 </template>

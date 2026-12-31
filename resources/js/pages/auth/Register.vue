@@ -1,111 +1,100 @@
 <script setup lang="ts">
 import RegisteredUserController from '@/actions/App/Http/Controllers/Auth/RegisteredUserController';
-import InputError from '@/components/InputError.vue';
-import TextLink from '@/components/TextLink.vue';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import AuthBase from '@/layouts/AuthLayout.vue';
-import { login } from '@/routes';
+import AuthField from '@/components/auth/AuthField.vue';
+import AuthSubmit from '@/components/auth/AuthSubmit.vue';
+import AuthTabs from '@/components/auth/AuthTabs.vue';
+import PasswordStrength from '@/components/auth/PasswordStrength.vue';
+import AuthLayout from '@/layouts/AuthLayout.vue';
 import { Form, Head } from '@inertiajs/vue3';
-import { LoaderCircle } from 'lucide-vue-next';
+import { LockKeyhole, Mail, User } from '@lucide/vue';
+import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+
+const { t } = useI18n();
+
+const password = ref('');
+const confirmation = ref('');
+const matches = computed(
+    () => !!confirmation.value && password.value === confirmation.value,
+);
+
+const valueOf = (event: Event): string =>
+    (event.target as HTMLInputElement).value;
 </script>
 
 <template>
-    <AuthBase
-        title="Create an account"
-        description="Enter your details below to create your account"
+    <AuthLayout
+        :title="t('public.auth.register_title')"
+        :description="t('public.auth.register_body')"
     >
-        <Head title="Register" />
+        <Head :title="t('public.meta.register')" />
+
+        <template #above>
+            <AuthTabs current="register" />
+        </template>
 
         <Form
             v-bind="RegisteredUserController.store.form()"
             :reset-on-success="['password', 'password_confirmation']"
             v-slot="{ errors, processing }"
-            class="flex flex-col gap-6"
+            class="grid gap-4"
         >
-            <div class="grid gap-6">
-                <div class="grid gap-2">
-                    <Label for="name">Name</Label>
-                    <Input
-                        id="name"
-                        type="text"
-                        required
-                        autofocus
-                        :tabindex="1"
-                        autocomplete="name"
-                        name="name"
-                        placeholder="Full name"
-                    />
-                    <InputError :message="errors.name" />
-                </div>
+            <AuthField
+                name="name"
+                :icon="User"
+                :label="t('public.auth.name')"
+                :error="errors.name"
+                autocomplete="name"
+                required
+                autofocus
+            />
 
-                <div class="grid gap-2">
-                    <Label for="email">Email address</Label>
-                    <Input
-                        id="email"
-                        type="email"
-                        required
-                        :tabindex="2"
-                        autocomplete="email"
-                        name="email"
-                        placeholder="email@example.com"
-                    />
-                    <InputError :message="errors.email" />
-                </div>
+            <!-- The server only accepts lowercase addresses. -->
+            <AuthField
+                name="email"
+                type="email"
+                :icon="Mail"
+                :label="t('public.auth.email')"
+                :error="errors.email"
+                autocomplete="email"
+                autocapitalize="none"
+                placeholder="you@example.com"
+                required
+            />
 
-                <div class="grid gap-2">
-                    <Label for="password">Password</Label>
-                    <Input
-                        id="password"
-                        type="password"
-                        required
-                        :tabindex="3"
-                        autocomplete="new-password"
-                        name="password"
-                        placeholder="Password"
-                    />
-                    <InputError :message="errors.password" />
-                </div>
+            <AuthField
+                name="password"
+                type="password"
+                :icon="LockKeyhole"
+                :label="t('public.auth.password')"
+                :error="errors.password"
+                autocomplete="new-password"
+                required
+                @input="password = valueOf($event)"
+            >
+                <PasswordStrength :password="password" />
+            </AuthField>
 
-                <div class="grid gap-2">
-                    <Label for="password_confirmation">Confirm password</Label>
-                    <Input
-                        id="password_confirmation"
-                        type="password"
-                        required
-                        :tabindex="4"
-                        autocomplete="new-password"
-                        name="password_confirmation"
-                        placeholder="Confirm password"
-                    />
-                    <InputError :message="errors.password_confirmation" />
-                </div>
+            <AuthField
+                name="password_confirmation"
+                type="password"
+                :icon="LockKeyhole"
+                :label="t('public.auth.confirm_password')"
+                :error="errors.password_confirmation"
+                :hint="matches ? t('public.auth.match') : undefined"
+                :confirmed="matches"
+                autocomplete="new-password"
+                required
+                @input="confirmation = valueOf($event)"
+            />
 
-                <Button
-                    type="submit"
-                    class="mt-2 w-full"
-                    tabindex="5"
-                    :disabled="processing"
-                    data-test="register-user-button"
-                >
-                    <LoaderCircle
-                        v-if="processing"
-                        class="h-4 w-4 animate-spin"
-                    />
-                    Create account
-                </Button>
-            </div>
-
-            <div class="text-center text-sm text-muted-foreground">
-                Already have an account?
-                <TextLink
-                    :href="login()"
-                    class="underline underline-offset-4"
-                    :tabindex="6"
-                    >Log in</TextLink
-                >
-            </div>
+            <AuthSubmit
+                :processing="processing"
+                :processing-label="t('public.auth.creating')"
+                data-test="register-user-button"
+            >
+                {{ t('public.auth.register_button') }}
+            </AuthSubmit>
         </Form>
-    </AuthBase>
+    </AuthLayout>
 </template>
