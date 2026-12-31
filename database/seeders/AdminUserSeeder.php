@@ -14,7 +14,7 @@ class AdminUserSeeder extends Seeder
     public function run(): void
     {
         // Create admin user
-        User::firstOrCreate(
+        User::withTrashed()->firstOrCreate(
             ['email' => 'admin@example.com'],
             [
                 'name' => 'Admin User',
@@ -26,7 +26,7 @@ class AdminUserSeeder extends Seeder
         );
 
         // Create regular user
-        User::firstOrCreate(
+        User::withTrashed()->firstOrCreate(
             ['email' => 'user@example.com'],
             [
                 'name' => 'Regular User',
@@ -38,7 +38,7 @@ class AdminUserSeeder extends Seeder
         );
 
         // Create a few more test users
-        User::firstOrCreate(
+        User::withTrashed()->firstOrCreate(
             ['email' => 'john@example.com'],
             [
                 'name' => 'John Doe',
@@ -49,7 +49,7 @@ class AdminUserSeeder extends Seeder
             ]
         );
 
-        User::firstOrCreate(
+        User::withTrashed()->firstOrCreate(
             ['email' => 'jane@example.com'],
             [
                 'name' => 'Jane Smith',

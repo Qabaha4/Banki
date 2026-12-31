@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -11,13 +12,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Support\Facades\Log;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 
-class User extends Authenticatable implements MustVerifyEmail, FilamentUser
+class User extends Authenticatable implements FilamentUser, MustVerifyEmail
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasFactory, HasUuids, Notifiable, TwoFactorAuthenticatable, SoftDeletes;
+    /** @use HasFactory<UserFactory> */
+    use HasFactory, HasUuids, Notifiable, SoftDeletes, TwoFactorAuthenticatable;
 
     protected static function boot()
     {
@@ -47,6 +47,7 @@ class User extends Authenticatable implements MustVerifyEmail, FilamentUser
         'password',
         'role',
         'passcode_hash',
+        'passcode_length',
         'hide_dashboard_balance',
     ];
 
@@ -59,6 +60,9 @@ class User extends Authenticatable implements MustVerifyEmail, FilamentUser
         'password',
         'remember_token',
         'passcode_hash',
+        'passcode_length',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
     ];
 
     /**
@@ -71,6 +75,7 @@ class User extends Authenticatable implements MustVerifyEmail, FilamentUser
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'passcode_length' => 'integer',
             'hide_dashboard_balance' => 'boolean',
         ];
     }
@@ -122,6 +127,7 @@ class User extends Authenticatable implements MustVerifyEmail, FilamentUser
     {
         return $query->where('role', 'user');
     }
+
     public function canAccessPanel(Panel $panel): bool
     {
         if ($panel->getId() === 'admin') {

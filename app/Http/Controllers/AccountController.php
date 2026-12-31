@@ -2,15 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\AccountRequest;
 use App\Models\Account;
 use App\Models\Currency;
-use App\Http\Requests\AccountRequest;
+use App\Models\Transaction;
 use App\Services\PasscodeService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
+use Inertia\Inertia;
 
 class AccountController extends Controller
 {
@@ -20,12 +21,13 @@ class AccountController extends Controller
     {
         $this->passcodeService = $passcodeService;
     }
+
     /**
      * Display a listing of the resource.
      */
     public function index(Request $request)
     {
-        $query = Account::with('currency')
+        $query = Account::with('currency:'.Currency::SHOWN)
             ->where('user_id', Auth::id())
             ->withMax('transactions', 'transaction_date');
 
@@ -41,26 +43,26 @@ class AccountController extends Controller
                 foreach ($words as $word) {
                     $word = preg_replace('/[+\-><()~*@"\'\\\\:;!?]/', '', $word);
                     if (strlen($word) > 0) {
-                        $terms[] = '+' . $word . '*';
+                        $terms[] = '+'.$word.'*';
                     }
                 }
-                $ftQuery = $terms ? implode(' ', $terms) : '+' . $search . '*';
+                $ftQuery = $terms ? implode(' ', $terms) : '+'.$search.'*';
             }
 
             $query->where(function ($q) use ($search, $isMysql, $ftQuery) {
                 if ($isMysql && $ftQuery) {
                     $q->whereRaw('MATCH(name, description) AGAINST(? IN BOOLEAN MODE)', [$ftQuery])
-                      ->orWhere('name', 'like', "%{$search}%")
-                      ->orWhere('description', 'like', "%{$search}%");
+                        ->orWhere('name', 'like', "%{$search}%")
+                        ->orWhere('description', 'like', "%{$search}%");
                 } else {
                     $q->where('name', 'like', "%{$search}%")
-                      ->orWhere('description', 'like', "%{$search}%");
+                        ->orWhere('description', 'like', "%{$search}%");
                 }
                 $q->orWhere('type', 'like', "%{$search}%")
-                  ->orWhereHas('currency', function ($cq) use ($search) {
-                      $cq->where('code', 'like', "%{$search}%")
-                          ->orWhere('name', 'like', "%{$search}%");
-                  });
+                    ->orWhereHas('currency', function ($cq) use ($search) {
+                        $cq->where('code', 'like', "%{$search}%")
+                            ->orWhere('name', 'like', "%{$search}%");
+                    });
             });
         }
 
@@ -83,7 +85,16 @@ class AccountController extends Controller
             }
         }
 
-        // Filter by balance range
+        // Filter by balance range. Locked accounts are left out of it, or the
+        // range could be narrowed until it gave their balance away.
+        if ($request->filled('balance_min') || $request->filled('balance_max')) {
+            $query->whereNotIn('id', $this->passcodeService->lockedAccountIds());
+
+            if ($this->passcodeService->hasPasscode() && ! $this->passcodeService->verified()) {
+                $query->where('hide_balance', false);
+            }
+        }
+
         if ($request->filled('balance_min')) {
             $query->where('balance', '>=', $request->balance_min);
         }
@@ -125,13 +136,13 @@ class AccountController extends Controller
                 break;
         }
 
-        $accounts = $query->get();
-
-        $currencies = Currency::orderBy('code')->get();
+        $accounts = $this->passcodeService->concealWithheld(
+            $this->passcodeService->concealLocked($query->get())
+        );
 
         return Inertia::render('Accounts/Index', [
             'accounts' => $accounts,
-            'currencies' => $currencies,
+            'currencies' => fn () => Currency::choices(),
             'filters' => $request->only(['search', 'type', 'currency_id', 'status', 'balance_min', 'balance_max', 'sort_by']),
         ]);
     }
@@ -155,9 +166,9 @@ class AccountController extends Controller
     {
         $validated = $request->getValidatedDataForCreation();
 
-        $account = Account::create($validated);
+        Account::create($validated);
 
-        return Inertia::location(route('accounts.index'));
+        return back()->with('success', __('Account created successfully.'));
     }
 
     /**
@@ -171,72 +182,54 @@ class AccountController extends Controller
         }
 
         // Check if account is locked and passcode not verified
-        if ($account->is_locked && $this->passcodeService->hasPasscode() && !$this->passcodeService->verified()) {
-            $account->load('currency');
+        if ($account->is_locked && $this->passcodeService->hasPasscode() && ! $this->passcodeService->verified()) {
+            $account->load('currency:'.Currency::SHOWN);
 
             return Inertia::render('Accounts/Show', [
-                'account' => $account,
-                'accounts' => Account::with('currency')->where('user_id', Auth::id())->orderBy('name')->get(),
-                'currencies' => Currency::orderBy('code')->get(),
+                'account' => $this->passcodeService->redact($account),
+                'accounts' => [],
+                'currencies' => [],
                 'locked' => true,
             ]);
         }
 
         // Load account with currency
-        $account->load('currency');
+        $account->load('currency:'.Currency::SHOWN);
 
-        // Pagination params
-        $page = (int) $request->get('page', 1);
+        $entries = Transaction::query()->involving($account);
+
+        // A link to one entry opens on the page that holds it.
         $perPage = 10;
+        $linked = is_string($request->highlight) ? (clone $entries)->find($request->highlight) : null;
+        $newer = $linked ? (clone $entries)->where(fn (Builder $query) => $query
+            ->where('transaction_date', '>', $linked->getRawOriginal('transaction_date'))
+            ->orWhere(fn (Builder $sameMoment) => $sameMoment
+                ->where('transaction_date', $linked->getRawOriginal('transaction_date'))
+                ->where('id', '>', $linked->id)))->count() : 0;
+        $page = max(1, (int) $request->get('page', intdiv($newer, $perPage) + 1));
 
-        // Get all transactions related to this account (both outgoing and incoming transfers)
-        $outgoingTransactions = $account->transactions()
-            ->with(['account.currency', 'transferToAccount.currency'])
-            ->get();
-
-        $incomingTransfers = \App\Models\Transaction::where('transfer_to_account_id', $account->id)
-            ->where('user_id', Auth::id())
-            ->with(['account.currency', 'transferToAccount.currency'])
-            ->get();
-
-        // Combine and sort all transactions
-        $allTransactions = $outgoingTransactions->concat($incomingTransfers)
-            ->sortByDesc('transaction_date')
-            ->values();
-
-        $total = $allTransactions->count();
-        $lastPage = (int) max(ceil($total / $perPage), 1);
-
-        // Slice the current page
-        $pageTransactions = $allTransactions->forPage($page, $perPage)->values();
+        $transactions = $entries
+            ->withParties()
+            ->orderByDesc('transaction_date')
+            ->orderByDesc('id')
+            ->paginate($perPage, page: $page);
 
         // Add a flag to distinguish incoming transfers for UI purposes
-        $pageTransactions = $pageTransactions->map(function ($transaction) use ($account) {
-            $transaction->is_incoming_transfer = $transaction->transfer_to_account_id == $account->id;
-            return $transaction;
-        });
+        $transactions->each(fn (Transaction $transaction) => $transaction->is_incoming_transfer = $transaction->transfer_to_account_id === $account->id);
 
-        // Manually set the transactions relationship
-        $account->setRelation('transactions', $pageTransactions);
-
-        // Get all user accounts for the transaction modal
-        $accounts = Account::with('currency')
-            ->where('user_id', Auth::id())
-            ->orderBy('name')
-            ->get();
-
-        // Get currencies for the account edit modal
-        $currencies = Currency::orderBy('code')->get();
+        $account->setRelation('transactions', $transactions->getCollection());
+        $this->passcodeService->concealWithheld([$account]);
 
         return Inertia::render('Accounts/Show', [
             'account' => $account,
-            'accounts' => $accounts,
-            'currencies' => $currencies,
+            // For the forms. Loading more entries leaves these out.
+            'accounts' => fn () => Account::choices(),
+            'currencies' => fn () => Currency::choices(),
             'transactionsMeta' => [
                 'current_page' => $page,
                 'per_page' => $perPage,
-                'total' => $total,
-                'last_page' => $lastPage,
+                'total' => $transactions->total(),
+                'last_page' => $transactions->lastPage(),
             ],
         ]);
     }
@@ -265,31 +258,56 @@ class AccountController extends Controller
         }
 
         // Verify passcode if user has one configured
-        if ($this->passcodeService->hasPasscode() && !$this->passcodeService->verify($request->passcode ?? '')) {
+        if ($this->passcodeService->hasPasscode() && ! $this->passcodeService->verify($request->passcode ?? '')) {
             return back()->withErrors(['passcode' => 'Invalid passcode.']);
         }
 
         $validatedData = $request->getValidatedDataForUpdate();
 
-
-
         $account->update($validatedData);
 
         return redirect()->back()
-            ->with('success', 'Account updated successfully.');
+            ->with('success', __('Account updated successfully.'));
     }
 
     /**
-     * Toggle hide_balance on an account (no passcode required).
+     * Make an account inactive, or active again.
      */
-    public function toggleHideBalance(Account $account)
+    public function setActive(Request $request, Account $account)
+    {
+        abort_if($account->user_id !== Auth::id(), 403);
+
+        $request->validate([
+            'is_active' => ['required', 'boolean'],
+            'passcode' => ['nullable', 'string', 'max:6'],
+        ]);
+
+        if ($this->passcodeService->hasPasscode() && ! $this->passcodeService->verify($request->passcode ?? '')) {
+            return back()->withErrors(['passcode' => 'Invalid passcode.']);
+        }
+
+        $account->update(['is_active' => $request->boolean('is_active')]);
+
+        return back()->with('success', $account->is_active
+            ? __('The account is active again.')
+            : __('The account is now inactive.'));
+    }
+
+    /**
+     * Hiding a balance is free; showing it again takes the passcode.
+     */
+    public function toggleHideBalance(Request $request, Account $account)
     {
         if ($account->user_id !== Auth::id()) {
             abort(403);
         }
 
+        if ($account->hide_balance && $this->passcodeService->hasPasscode() && ! $this->passcodeService->verify((string) $request->input('passcode'))) {
+            return back()->withErrors(['passcode' => 'Invalid passcode.']);
+        }
+
         $account->update([
-            'hide_balance' => !$account->hide_balance,
+            'hide_balance' => ! $account->hide_balance,
         ]);
 
         return back();
@@ -298,22 +316,27 @@ class AccountController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Account $account)
+    public function destroy(Request $request, Account $account)
     {
         // Verify ownership
         if ($account->user_id !== Auth::id()) {
             abort(403);
         }
 
-        // Check if account has transactions
-        if ($account->transactions()->count() > 0) {
+        if ($this->passcodeService->hasPasscode() && ! $this->passcodeService->verify((string) $request->input('passcode'))) {
+            return back()->withErrors(['passcode' => 'Invalid passcode.']);
+        }
+
+        // Incoming transfers count too: without their destination the money
+        // would leave one account and arrive nowhere.
+        if ($account->transactions()->exists() || $account->transferTransactions()->exists()) {
             return redirect()->route('accounts.show', $account)
-                ->with('error', 'Cannot delete account with existing transactions. Please delete all transactions first.');
+                ->with('error', __('Cannot delete account with existing transactions. Please delete all transactions first.'));
         }
 
         $account->delete();
 
         return redirect()->route('accounts.index')
-            ->with('success', 'Account deleted successfully.');
+            ->with('success', __('Account deleted successfully.'));
     }
 }

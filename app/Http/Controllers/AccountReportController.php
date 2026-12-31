@@ -4,18 +4,22 @@ namespace App\Http\Controllers;
 
 use App\Models\Account;
 use App\Models\Activity;
+use App\Models\Currency;
 use App\Models\Transaction;
 use App\Services\PasscodeService;
+use App\Services\ReaderCalendar;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
-use Carbon\Carbon;
 
 class AccountReportController extends Controller
 {
     public function show(Request $request, Account $account)
     {
         $passcodeService = app(PasscodeService::class);
+        $calendar = app(ReaderCalendar::class);
 
         // Verify ownership
         if ($account->user_id !== Auth::id()) {
@@ -23,60 +27,38 @@ class AccountReportController extends Controller
         }
 
         // Load account with currency
-        $account->load('currency');
+        $account->load('currency:'.Currency::SHOWN);
 
         // Check if account is locked
-        if ($account->is_locked && $passcodeService->hasPasscode() && !$passcodeService->verified()) {
+        if ($account->is_locked && $passcodeService->hasPasscode() && ! $passcodeService->verified()) {
             return Inertia::render('Accounts/Report', [
-                'account' => $account,
+                'account' => $passcodeService->redact($account),
                 'transactions' => collect(),
                 'statistics' => [],
-                'transactionsByType' => [],
-                'startDate' => now()->subMonths(1)->toDateString(),
-                'endDate' => now()->toDateString(),
-                'generatedAt' => Carbon::now()->toDateTimeString(),
-                'user' => Auth::user(),
+                'startDate' => $calendar->now()->subMonths(1)->toDateString(),
+                'endDate' => $calendar->now()->toDateString(),
+                'generatedAt' => Carbon::now()->toIso8601String(),
                 'locked' => true,
             ]);
         }
 
-        // Apply balance masking
-        if ($passcodeService->hideAccountBalance($account)) {
-            $account->balance = null;
-            $account->balance_hidden = true;
-        }
-
         // Get date range from request or use defaults
-        $startDate = $request->input('start_date')
-            ? Carbon::parse($request->input('start_date'))->startOfDay()
-            : Carbon::now()->subMonths(1)->startOfDay();
+        $startDate = $calendar->day($request->input('start_date')) ?? $calendar->now()->subMonths(1)->startOfDay();
+        $endDate = ($calendar->day($request->input('end_date')) ?? $calendar->now())->endOfDay();
 
-        $endDate = $request->input('end_date')
-            ? Carbon::parse($request->input('end_date'))->endOfDay()
-            : Carbon::now()->endOfDay();
+        // Transaction dates are stored in UTC.
+        $period = [$startDate->copy()->utc(), $endDate->copy()->utc()];
 
         // Get all transactions for this account within the date range
-        $outgoingTransactions = $account->transactions()
-            ->with(['account.currency', 'transferToAccount.currency'])
-            ->whereBetween('transaction_date', [$startDate, $endDate])
-            ->get();
-
-        $incomingTransfers = Transaction::where('transfer_to_account_id', $account->id)
-            ->where('user_id', Auth::id())
-            ->with(['account.currency', 'transferToAccount.currency'])
-            ->whereBetween('transaction_date', [$startDate, $endDate])
-            ->get();
-
-        // Combine and sort all transactions
-        $allTransactions = $outgoingTransactions->concat($incomingTransfers)
-            ->sortBy('transaction_date')
-            ->values();
-
-        // Add a flag to distinguish incoming transfers
-        $allTransactions = $allTransactions->map(function ($transaction) use ($account) {
-            $transaction->is_incoming_transfer = $transaction->transfer_to_account_id == $account->id;
-            return $transaction;
-        });
+        $allTransactions = Transaction::query()
+            ->involving($account)
+            ->withParties()
+            ->whereBetween('transaction_date', $period)
+            ->orderBy('transaction_date')
+            ->orderBy('id')
+            ->get()
+            // Add a flag to distinguish incoming transfers
+            ->each(fn (Transaction $transaction) => $transaction->is_incoming_transfer = $transaction->transfer_to_account_id === $account->id);
 
         // Calculate statistics
         $totalIncome = $allTransactions->where('type', 'income')->sum('amount');
@@ -94,9 +76,20 @@ class AccountReportController extends Controller
 
         $netChange = $totalIncome - $totalExpense - $transfersOut + $transfersIn;
 
+        // A hidden balance takes the opening and closing figures with it.
+        $hidden = $passcodeService->hideAccountBalance($account);
+
+        // The current balance includes everything since the period ended, so
+        // that is taken back off to find where the period closed.
+        $netAfterPeriod = $account->netMovement(fn (Builder $entries) => $entries->where('transaction_date', '>', $period[1]));
+
         // Calculate opening balance (balance at start of period)
-        $currentBalance = $account->balance;
-        $openingBalance = $currentBalance - $netChange;
+        $currentBalance = $hidden ? null : $account->balance - $netAfterPeriod;
+        $openingBalance = $hidden ? null : $currentBalance - $netChange;
+
+        if ($hidden) {
+            $passcodeService->redact($account);
+        }
 
         $statistics = [
             'opening_balance' => $openingBalance,
@@ -107,13 +100,6 @@ class AccountReportController extends Controller
             'transfers_out' => $transfersOut,
             'net_change' => $netChange,
             'transaction_count' => $allTransactions->count(),
-        ];
-
-        // Group transactions by type for summary
-        $transactionsByType = [
-            'income' => $allTransactions->where('type', 'income')->count(),
-            'expense' => $allTransactions->where('type', 'expense')->count(),
-            'transfer' => $allTransactions->where('type', 'transfer')->count(),
         ];
 
         if ($request->has('export')) {
@@ -128,11 +114,9 @@ class AccountReportController extends Controller
             'account' => $account,
             'transactions' => $allTransactions,
             'statistics' => $statistics,
-            'transactionsByType' => $transactionsByType,
             'startDate' => $startDate->toDateString(),
             'endDate' => $endDate->toDateString(),
-            'generatedAt' => Carbon::now()->toDateTimeString(),
-            'user' => Auth::user(),
+            'generatedAt' => Carbon::now()->toIso8601String(),
         ]);
     }
 }

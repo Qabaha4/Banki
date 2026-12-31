@@ -2,8 +2,9 @@
 
 namespace App\Http\Middleware;
 
-use Illuminate\Foundation\Inspiring;
+use App\Services\PasscodeService;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -36,22 +37,27 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
-        [$message, $author] = str(Inspiring::quotes()->random())->explode('-');
+        // Passed on as one-time data: shared props stay in the browser's history,
+        // and going back would show an old message again.
+        if ($messages = array_filter($request->session()->only(['success', 'error', 'undo']))) {
+            Inertia::flash($messages);
+        }
+
+        // On every page, so that being busy anywhere keeps the passcode entered.
+        $unlocked = app(PasscodeService::class)->verified();
 
         return [
             ...parent::share($request),
+            'passcodeUnlocked' => $unlocked,
+            'passcodeIdleSeconds' => PasscodeService::IDLE_SECONDS,
             'name' => config('app.name'),
-            'quote' => ['message' => trim($message), 'author' => trim($author)],
             'hasPasscode' => fn () => $request->user() && ! empty($request->user()->passcode_hash),
+            'passcodeLength' => fn () => $request->user()?->passcode_length,
             'auth' => [
-                'user' => $request->user(),
+                'user' => $request->user()?->only(['id', 'name', 'email', 'email_verified_at', 'role']),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'locale' => app()->getLocale(),
-            'flash' => [
-                'success' => fn () => $request->session()->get('success'),
-                'error' => fn () => $request->session()->get('error'),
-            ],
         ];
     }
 }

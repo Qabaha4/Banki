@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 
 class AuditLog extends Model
@@ -35,12 +36,13 @@ class AuditLog extends Model
         if ($this->model_type && $this->model_id) {
             return $this->model_type::find($this->model_id);
         }
+
         return null;
     }
 
-    public static function log(string $action, Model $model, array $oldValues = null, array $newValues = null, string $description = null): void
+    public static function log(string $action, Model $model, ?array $oldValues = null, ?array $newValues = null, ?string $description = null): void
     {
-        if (!Auth::check()) {
+        if (! Auth::check()) {
             return;
         }
 
@@ -49,8 +51,10 @@ class AuditLog extends Model
             'action' => $action,
             'model_type' => get_class($model),
             'model_id' => $model->id,
-            'old_values' => $oldValues,
-            'new_values' => $newValues,
+            // Passwords, passcodes and two-factor values are hidden on the model
+            // and have no place in a log that people read.
+            'old_values' => $oldValues === null ? null : Arr::except($oldValues, $model->getHidden()),
+            'new_values' => $newValues === null ? null : Arr::except($newValues, $model->getHidden()),
             'ip_address' => request()->ip(),
             'user_agent' => request()->userAgent(),
             'description' => $description ?? static::generateDescription($action, $model),
@@ -61,8 +65,8 @@ class AuditLog extends Model
     {
         $modelName = class_basename($model);
         $identifier = $model->name ?? $model->code ?? $model->email ?? $model->id;
-        
-        return match($action) {
+
+        return match ($action) {
             'created' => "Created {$modelName}: {$identifier}",
             'updated' => "Updated {$modelName}: {$identifier}",
             'deleted' => "Deleted {$modelName}: {$identifier}",

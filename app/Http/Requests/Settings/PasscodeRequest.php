@@ -15,14 +15,14 @@ class PasscodeRequest extends FormRequest
     {
         return [
             'current_password' => ['required', 'current_password'],
-            'passcode' => ['required', 'digits_between:4,6', 'confirmed'],
+            'passcode' => ['required', 'regex:/^(\d{4}|\d{6})$/D', 'confirmed'],
         ];
     }
 
     public function messages(): array
     {
         return [
-            'passcode.digits_between' => 'The passcode must be between 4 and 6 digits.',
+            'passcode.regex' => 'The passcode must be 4 or 6 digits.',
             'passcode.confirmed' => 'The passcode confirmation does not match.',
         ];
     }

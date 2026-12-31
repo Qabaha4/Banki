@@ -2,13 +2,20 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Transaction;
+use App\Http\Requests\TransactionRequest;
 use App\Models\Account;
+use App\Models\Currency;
+use App\Models\Transaction;
+use App\Services\CurrencyTotals;
+use App\Services\DeletedTransactions;
+use App\Services\PasscodeService;
+use App\Services\ReaderCalendar;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
+use Inertia\Inertia;
 
 class TransactionController extends Controller
 {
@@ -20,8 +27,12 @@ class TransactionController extends Controller
         // Get all user account IDs for incoming transfer detection
         $userAccountIds = Account::where('user_id', Auth::id())->pluck('id')->toArray();
 
+        $passcodes = app(PasscodeService::class);
+
         // Build base query for outgoing transactions and incoming transfers
-        $baseQuery = Transaction::with(['account.currency', 'transferToAccount.currency'])
+        $baseQuery = Transaction::query()
+            ->withParties()
+            ->outsideAccounts($passcodes->lockedAccountIds())
             ->where(function ($q) use ($userAccountIds) {
                 // Outgoing transactions (user's own transactions)
                 $q->whereHas('account', function ($accountQuery) {
@@ -59,10 +70,10 @@ class TransactionController extends Controller
                 foreach ($words as $word) {
                     $word = preg_replace('/[+\-><()~*@"\'\\\\:;!?]/', '', $word);
                     if (strlen($word) > 0) {
-                        $terms[] = '+' . $word . '*';
+                        $terms[] = '+'.$word.'*';
                     }
                 }
-                $ftQuery = $terms ? implode(' ', $terms) : '+' . $searchTerm . '*';
+                $ftQuery = $terms ? implode(' ', $terms) : '+'.$searchTerm.'*';
             }
 
             $baseQuery->where(function ($q) use ($searchTerm, $isMysql, $ftQuery) {
@@ -70,24 +81,18 @@ class TransactionController extends Controller
                     $q->whereRaw('MATCH(description, notes, category, reference_number) AGAINST(? IN BOOLEAN MODE)', [$ftQuery]);
                 }
                 $q->orWhere('description', 'like', "%{$searchTerm}%")
-                  ->orWhere('amount', 'like', "%{$searchTerm}%")
-                  ->orWhereHas('account', function ($accountQuery) use ($searchTerm) {
-                      $accountQuery->where('name', 'like', "%{$searchTerm}%");
-                  })
-                  ->orWhereHas('transferToAccount', function ($transferAccountQuery) use ($searchTerm) {
-                      $transferAccountQuery->where('name', 'like', "%{$searchTerm}%");
-                  });
+                    ->orWhere('amount', 'like', "%{$searchTerm}%")
+                    ->orWhereHas('account', function ($accountQuery) use ($searchTerm) {
+                        $accountQuery->where('name', 'like', "%{$searchTerm}%");
+                    })
+                    ->orWhereHas('transferToAccount', function ($transferAccountQuery) use ($searchTerm) {
+                        $transferAccountQuery->where('name', 'like', "%{$searchTerm}%");
+                    });
             });
         }
 
         // Filter by date range if specified
-        if ($request->filled('date_from')) {
-            $baseQuery->whereDate('transaction_date', '>=', $request->date_from);
-        }
-
-        if ($request->filled('date_to')) {
-            $baseQuery->whereDate('transaction_date', '<=', $request->date_to);
-        }
+        app(ReaderCalendar::class)->between($baseQuery, 'transaction_date', $request->date_from, $request->date_to, storedIn: 'UTC');
 
         // Apply sorting
         $sortBy = $request->get('sort_by', 'transaction_date_desc');
@@ -113,11 +118,12 @@ class TransactionController extends Controller
                 break;
         }
 
-        // Compute stats from all filtered results (before pagination)
-        $allFiltered = (clone $baseQuery)->get();
-        $totalIncome = $allFiltered->where('type', 'income')->sum('amount');
-        $totalExpenses = $allFiltered->where('type', 'expense')->sum('amount');
-        $totalTransfers = $allFiltered->where('type', 'transfer')->count();
+        // Same moment, same order: otherwise rows could repeat across pages.
+        $baseQuery->orderBy('id', 'desc');
+
+        $accounts = Account::choices();
+
+        $stats = app(CurrencyTotals::class)->movements($baseQuery, $accounts);
 
         // Get paginated results
         $transactions = $baseQuery->paginate(20);
@@ -125,25 +131,40 @@ class TransactionController extends Controller
         // Add is_incoming_transfer flag to each transaction
         $transactions->getCollection()->transform(function ($transaction) use ($userAccountIds) {
             $transaction->is_incoming_transfer = in_array($transaction->transfer_to_account_id, $userAccountIds)
-                && !in_array($transaction->account_id, $userAccountIds);
+                && ! in_array($transaction->account_id, $userAccountIds);
+
             return $transaction;
         });
-
-        $accounts = Account::with('currency')
-            ->where('user_id', Auth::id())
-            ->orderBy('name')
-            ->get();
 
         return Inertia::render('Transactions/Index', [
             'transactions' => $transactions,
             'accounts' => $accounts,
             'filters' => $request->only(['account_id', 'type', 'search', 'sort_by', 'date_from', 'date_to']),
-            'stats' => [
-                'total_income' => $totalIncome,
-                'total_expenses' => $totalExpenses,
-                'total_transfers' => $totalTransfers,
-            ],
+            'stats' => $stats,
         ]);
+    }
+
+    /**
+     * Accounts to choose from when adding a transaction from any page, the
+     * last used first. No figures: the form does not show them. Locked accounts
+     * go last, since an entry added to one disappears from view.
+     */
+    public function accounts(PasscodeService $passcodes): JsonResponse
+    {
+        $accounts = Account::with('currency:'.Currency::SHOWN)
+            ->active()
+            ->withMax('transactions', 'created_at')
+            ->orderByDesc('transactions_max_created_at')
+            ->orderBy('name')
+            ->get()
+            ->sortBy(fn (Account $account) => $passcodes->isLocked($account))
+            ->values();
+
+        return response()->json($accounts->map(fn (Account $account) => [
+            'id' => $account->id,
+            'name' => $account->name,
+            'currency' => $account->currency,
+        ]));
     }
 
     /**
@@ -161,78 +182,30 @@ class TransactionController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request)
+    public function store(TransactionRequest $request, PasscodeService $passcodes)
     {
-        $validated = $request->validate([
-            'account_id' => 'required|exists:accounts,id',
-            'type' => 'required|in:income,expense,transfer',
-            'amount' => 'required|numeric|min:0.01',
-            'description' => 'nullable|string|max:255',
-            'transaction_date' => 'required|date',
-            'transfer_to_account_id' => 'nullable|exists:accounts,id|different:account_id',
-            'exchange_rate' => 'nullable|numeric|min:0.000001',
-            'converted_amount' => 'nullable|numeric|min:0.01',
-            'exchange_rate_source' => 'nullable|string|in:manual,api',
-        ]);
-
-        // Verify account ownership
-        $account = Account::where('id', $validated['account_id'])
-            ->where('user_id', Auth::id())
-            ->firstOrFail();
-
-        // Verify transfer account ownership if applicable
-        if ($validated['type'] === 'transfer' && $validated['transfer_to_account_id']) {
-            Account::where('id', $validated['transfer_to_account_id'])
-                ->where('user_id', Auth::id())
-                ->firstOrFail();
-
-            // Check if this is a cross-currency transfer
-            $sourceAccount = Account::with('currency')->find($validated['account_id']);
-            $destinationAccount = Account::with('currency')->find($validated['transfer_to_account_id']);
-
-            if ($sourceAccount->currency_id !== $destinationAccount->currency_id) {
-                // Cross-currency transfer requires exchange rate and converted amount
-                if (!$validated['exchange_rate'] || !$validated['converted_amount']) {
-                    return back()->withErrors([
-                        'exchange_rate' => 'Exchange rate is required for cross-currency transfers.',
-                        'converted_amount' => 'Converted amount is required for cross-currency transfers.'
-                    ]);
-                }
-            }
-        }
-
-        // Clear transfer-related fields if type is not transfer
-        if ($validated['type'] !== 'transfer') {
-            $validated['transfer_to_account_id'] = null;
-            $validated['exchange_rate'] = null;
-            $validated['converted_amount'] = null;
-            $validated['exchange_rate_source'] = null;
-        }
-
-        // Parse ISO string from frontend (user's timezone) and convert to UTC for storage
-        $validated['transaction_date'] = Carbon::parse($validated['transaction_date'])
-            // ->utc()
-            ->format('Y-m-d H:i:s');
-
-
-        $transaction = Transaction::create($validated);
+        // One database transaction: the row, both balances and the log, or nothing.
+        $transaction = DB::transaction(fn () => Transaction::create($request->transactionData()));
 
         // Return Inertia response for Inertia.js requests (from modal)
         if ($request->header('X-Inertia')) {
-            return back()->with('success', 'Transaction created successfully.');
+            return back()->with('success', __('Transaction added.'));
         }
 
         // Return JSON response for other AJAX requests
         if ($request->expectsJson()) {
+            $transaction->load(['account.currency', 'transferToAccount.currency']);
+            $passcodes->concealTransactionAccounts([$transaction]);
+
             return response()->json([
-                'message' => 'Transaction created successfully.',
-                'transaction' => $transaction->load(['account.currency', 'transferToAccount.currency'])
+                'message' => 'Transaction added.',
+                'transaction' => $transaction,
             ]);
         }
 
         // Fallback redirect for non-AJAX requests
         return redirect()->route('transactions.index')
-            ->with('success', 'Transaction created successfully.');
+            ->with('success', __('Transaction added.'));
     }
 
     /**
@@ -244,6 +217,9 @@ class TransactionController extends Controller
         if ($transaction->account->user_id !== Auth::id()) {
             abort(403);
         }
+
+        $passcodes = app(PasscodeService::class);
+        abort_if($passcodes->touchesLockedAccount($transaction->account_id, $transaction->transfer_to_account_id), 403);
 
         $transaction->load(['account.currency', 'transferToAccount.currency']);
 
@@ -274,110 +250,121 @@ class TransactionController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, Transaction $transaction)
+    public function update(TransactionRequest $request, Transaction $transaction, PasscodeService $passcodes)
     {
         // Verify ownership through account relationship
         if ($transaction->account->user_id !== Auth::id()) {
             abort(403);
         }
 
-        $validated = $request->validate([
-            'account_id' => 'required|exists:accounts,id',
-            'type' => 'required|in:income,expense,transfer',
-            'amount' => 'required|numeric|min:0.01',
-            'description' => 'nullable|string|max:255',
-            'transaction_date' => 'required|date',
-            'transfer_to_account_id' => 'nullable|exists:accounts,id|different:account_id',
-            'exchange_rate' => 'nullable|numeric|min:0.000001',
-            'converted_amount' => 'nullable|numeric|min:0.01',
-            'exchange_rate_source' => 'nullable|string|in:manual,api',
-        ]);
+        $data = $request->transactionData();
 
-        // Verify new account ownership
-        Account::where('id', $validated['account_id'])
-            ->where('user_id', Auth::id())
-            ->firstOrFail();
-
-        // Verify transfer account ownership if applicable
-        if ($validated['type'] === 'transfer' && $validated['transfer_to_account_id']) {
-            Account::where('id', $validated['transfer_to_account_id'])
-                ->where('user_id', Auth::id())
-                ->firstOrFail();
-
-            // Check if this is a cross-currency transfer
-            $sourceAccount = Account::with('currency')->find($validated['account_id']);
-            $destinationAccount = Account::with('currency')->find($validated['transfer_to_account_id']);
-
-            if ($sourceAccount->currency_id !== $destinationAccount->currency_id) {
-                // Cross-currency transfer requires exchange rate and converted amount
-                if (!$validated['exchange_rate'] || !$validated['converted_amount']) {
-                    return back()->withErrors([
-                        'exchange_rate' => 'Exchange rate is required for cross-currency transfers.',
-                        'converted_amount' => 'Converted amount is required for cross-currency transfers.'
-                    ]);
-                }
-            }
+        if ($passcodes->touchesLockedAccount($transaction->account_id, $transaction->transfer_to_account_id, $data['account_id'], $data['transfer_to_account_id'])) {
+            return $this->refuseLocked();
         }
 
-        // Parse ISO string from frontend (user's timezone) and convert to UTC for storage
-        $validated['transaction_date'] = Carbon::parse($validated['transaction_date'])
-            // ->utc()
-            ->format('Y-m-d H:i:s');
-
-        // Clear transfer-related fields if type is not transfer
-        if ($validated['type'] !== 'transfer') {
-            $validated['transfer_to_account_id'] = null;
-            $validated['exchange_rate'] = null;
-            $validated['converted_amount'] = null;
-            $validated['exchange_rate_source'] = null;
+        if (Account::anyInactive($transaction->account_id, $transaction->transfer_to_account_id)) {
+            return $this->refuseInactive();
         }
 
-        $transaction->update($validated);
+        DB::transaction(fn () => $transaction->update($data));
 
         // Return Inertia response for Inertia.js requests (from modal)
         if ($request->header('X-Inertia')) {
-            return back()->with('success', 'Transaction updated successfully.');
+            return back()->with('success', __('Transaction saved.'));
         }
 
         // Return JSON response for other AJAX requests
         if ($request->expectsJson()) {
+            $transaction->load(['account.currency', 'transferToAccount.currency']);
+            $passcodes->concealTransactionAccounts([$transaction]);
+
             return response()->json([
-                'message' => 'Transaction updated successfully.',
-                'transaction' => $transaction->load(['account.currency', 'transferToAccount.currency'])
+                'message' => 'Transaction saved.',
+                'transaction' => $transaction,
             ]);
         }
 
         // Fallback redirect for non-AJAX requests
         return redirect()->route('transactions.index')
-            ->with('success', 'Transaction updated successfully.');
+            ->with('success', __('Transaction saved.'));
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Transaction $transaction)
+    public function destroy(Transaction $transaction, PasscodeService $passcodes, DeletedTransactions $deleted)
     {
         // Verify ownership through account relationship
         if ($transaction->account->user_id !== Auth::id()) {
             abort(403);
         }
 
-        $transaction->delete();
+        if ($passcodes->touchesLockedAccount($transaction->account_id, $transaction->transfer_to_account_id)) {
+            return $this->refuseLocked();
+        }
+
+        if (Account::anyInactive($transaction->account_id, $transaction->transfer_to_account_id)) {
+            return $this->refuseInactive();
+        }
+
+        DB::transaction(fn () => $transaction->delete());
+        $deleted->remember($transaction);
 
         // Return Inertia response for Inertia.js requests
         if (request()->header('X-Inertia')) {
-            return back()->with('success', 'Transaction deleted successfully.');
+            return back()
+                ->with('success', __('Transaction deleted.'))
+                ->with('undo', $transaction->id);
         }
 
         // Return JSON response for other AJAX requests
         if (request()->expectsJson()) {
             return response()->json([
                 'success' => true,
-                'message' => 'Transaction deleted successfully.'
+                'message' => 'Transaction deleted.',
             ]);
         }
 
         return redirect()->route('transactions.index')
-            ->with('success', 'Transaction deleted successfully.');
+            ->with('success', __('Transaction deleted.'));
+    }
+
+    /**
+     * Puts back a transaction that was deleted a moment ago.
+     */
+    public function restore(Request $request, string $transaction, PasscodeService $passcodes, DeletedTransactions $deleted): RedirectResponse
+    {
+        $entry = $deleted->find($transaction);
+
+        if (! $entry) {
+            return back()->with('error', __('This can no longer be undone.'));
+        }
+
+        if ($passcodes->touchesLockedAccount($entry->account_id, $entry->transfer_to_account_id)) {
+            return $this->refuseLocked();
+        }
+
+        if (Account::anyInactive($entry->account_id, $entry->transfer_to_account_id)) {
+            return $this->refuseInactive();
+        }
+
+        $deleted->restore($entry, $request->user());
+
+        return back()->with('success', __('Transaction restored.'));
+    }
+
+    private function refuseInactive(): RedirectResponse
+    {
+        $message = __('This account is inactive. Make it active first.');
+
+        return back()->withErrors(['account_id' => $message])->with('error', $message);
+    }
+
+    private function refuseLocked(): RedirectResponse
+    {
+        $message = __('Enter your passcode to unlock this account first.');
+
+        return back()->withErrors(['passcode' => $message])->with('error', $message);
     }
 }
