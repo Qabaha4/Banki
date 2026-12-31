@@ -12,7 +12,7 @@ import { useTwoFactorAuth } from '@/composables/useTwoFactorAuth';
 import { regenerateRecoveryCodes } from '@/routes/two-factor';
 import { Form } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
-import { Eye, EyeOff, LockKeyhole, RefreshCw } from 'lucide-vue-next';
+import { Eye, EyeOff, LockKeyhole, RefreshCw } from '@lucide/vue';
 import { nextTick, onMounted, ref } from 'vue';
 
 const { t } = useI18n();
@@ -44,7 +44,9 @@ onMounted(async () => {
     <Card class="w-full">
         <CardHeader>
             <CardTitle class="flex gap-3">
-                <LockKeyhole class="size-4" />{{ t('two_factor.recovery_codes') }}
+                <LockKeyhole class="size-4" />{{
+                    t('two_factor.recovery_codes')
+                }}
             </CardTitle>
             <CardDescription>
                 {{ t('two_factor.recovery_codes_description') }}
@@ -54,12 +56,20 @@ onMounted(async () => {
             <div
                 class="flex flex-col gap-3 select-none sm:flex-row sm:items-center sm:justify-between"
             >
-                <Button @click="toggleRecoveryCodesVisibility" class="w-fit">
+                <Button
+                    variant="outline"
+                    @click="toggleRecoveryCodesVisibility"
+                    class="w-fit"
+                >
                     <component
                         :is="isRecoveryCodesVisible ? EyeOff : Eye"
-                        class="me-2 size-4"
+                        class="size-4"
                     />
-                    {{ isRecoveryCodesVisible ? t('two_factor.hide_recovery_codes') : t('two_factor.view_recovery_codes') }}
+                    {{
+                        isRecoveryCodesVisible
+                            ? t('two_factor.hide_recovery_codes')
+                            : t('two_factor.view_recovery_codes')
+                    }}
                 </Button>
 
                 <Form
@@ -73,9 +83,11 @@ onMounted(async () => {
                     <Button
                         variant="secondary"
                         type="submit"
+                        :loading="processing"
                         :disabled="processing"
                     >
-                        <RefreshCw class="me-2 size-4" /> {{ t('two_factor.regenerate_codes') }}
+                        <RefreshCw class="size-4" />
+                        {{ t('two_factor.regenerate_codes') }}
                     </Button>
                 </Form>
             </div>
@@ -93,7 +105,8 @@ onMounted(async () => {
                 <div v-else class="mt-3 space-y-3">
                     <div
                         ref="recoveryCodeSectionRef"
-                        class="grid gap-1 rounded-lg bg-muted p-4 font-mono text-sm"
+                        dir="ltr"
+                        class="grid gap-1 rounded-lg bg-muted p-4 font-mono text-sm select-text"
                     >
                         <div v-if="!recoveryCodesList.length" class="space-y-2">
                             <div
