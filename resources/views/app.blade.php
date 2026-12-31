@@ -1,9 +1,17 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => ($appearance ?? 'dark') == 'dark'])>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}" @class(['dark' => ($appearance ?? 'dark') == 'dark'])>
 
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="format-detection" content="telephone=no">
+
+    {{-- iPhone and iPad: no zooming in on a field that is tapped. Zooming with two fingers still works there, elsewhere it would not. --}}
+    <script>
+        if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+            document.querySelector('meta[name=viewport]').content += ', maximum-scale=1';
+        }
+    </script>
 
     {{-- Inline script to apply the correct theme immediately --}}
     <script>
@@ -22,34 +30,41 @@
         })();
     </script>
 
+    {{-- Tells the server which days the reader means when filtering by date --}}
+    <script>
+        document.cookie = 'timezone=' + encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || '') +
+            ';path=/;max-age=31536000;SameSite=Lax';
+    </script>
+
     {{-- Inline style to set the HTML background color based on our theme in app.css --}}
     <style>
         html {
-            background-color: oklch(0.97 0 0);
+            background-color: #ffffff;
         }
 
         html.dark {
-            background-color: oklch(0.04 0.003 270);
+            background-color: #0d1210;
         }
     </style>
 
-    <title inertia>{{ config('app.name', 'Laravel') }}</title>
+    <title data-inertia>{{ config('app.name', 'Laravel') }}</title>
 
-    <link rel="manifest" href="/site.webmanifest">
-    <link rel="icon" href="/favicon.ico" sizes="32x32">
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-    <link rel="icon" href="/favicon-16x16.svg" type="image/svg+xml" sizes="16x16">
-    <link rel="icon" href="/favicon-96x96.png" type="image/png" sizes="96x96">
-    <link rel="apple-touch-icon" href="/apple-touch-icon.svg">
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+    {{-- Browsers hold on to old icons: raise the number when they change. --}}
+    <link rel="manifest" href="/site.webmanifest?v=2">
+    <link rel="icon" href="/favicon.ico?v=2" sizes="32x32">
+    <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
+    <link rel="icon" href="/favicon-16x16.svg?v=2" type="image/svg+xml" sizes="16x16">
+    <link rel="icon" href="/favicon-96x96.png?v=2" type="image/png" sizes="96x96">
+    {{-- Only the mark, with nothing behind it: an iPhone puts white there in light mode and black in dark.
+         Keep its lines thin: with thicker ones the iPhone chose black in light mode too. --}}
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3" sizes="180x180">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#060A12">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="theme-color" content="#00684f">
     <meta name="application-name" content="Money Accounts">
 
     <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800" rel="stylesheet" />
-    <link href="https://fonts.bunny.net/css?family=amiri:400,700,400i,700i" rel="stylesheet" />
+    <link href="https://fonts.bunny.net/css?family=readex-pro:400,500,600,700" rel="stylesheet" />
 
     @vite(['resources/js/app.ts', "resources/js/pages/{$page['component']}.vue"])
     @inertiaHead
