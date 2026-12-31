@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\Account;
 use App\Models\Activity;
+use App\Models\AuditLog;
 use App\Models\Currency;
 use App\Models\User;
 use App\Services\PasscodeService;
@@ -74,16 +76,51 @@ test('wrong current password rejects passcode set', function () {
     $response->assertSessionHasErrors(['current_password']);
 });
 
-test('passcode must be 4-6 digits', function () {
+test('a passcode has 4 or 6 digits', function (string $passcode, bool $accepted) {
     $this->actingAs($this->user);
 
     $response = $this->post(route('passcode.update'), [
         'current_password' => 'password',
-        'passcode' => '12',
-        'passcode_confirmation' => '12',
+        'passcode' => $passcode,
+        'passcode_confirmation' => $passcode,
     ]);
 
-    $response->assertSessionHasErrors(['passcode']);
+    $accepted
+        ? $response->assertSessionHasNoErrors()
+        : $response->assertSessionHasErrors(['passcode' => 'The passcode must be 4 or 6 digits.']);
+
+    expect($this->user->refresh()->passcode_length)->toBe($accepted ? strlen($passcode) : null);
+})->with([
+    ['12', false],
+    ['1234', true],
+    ['12345', false],
+    ['123456', true],
+    ['1234567', false],
+    ['12a4', false],
+]);
+
+test('the pages know how many digits to ask for', function () {
+    $this->actingAs($this->user);
+    $this->get(route('passcode.show'))->assertInertia(fn ($page) => $page->where('passcodeLength', null));
+
+    $this->user->update(['passcode_hash' => Hash::make('123456'), 'passcode_length' => 6]);
+    $this->get(route('passcode.show'))->assertInertia(fn ($page) => $page->where('passcodeLength', 6));
+
+    $this->delete(route('passcode.destroy'), ['current_password' => 'password']);
+    $this->get(route('passcode.show'))->assertInertia(fn ($page) => $page->where('passcodeLength', null));
+});
+
+test('the length of an older passcode is learned when it is entered correctly', function () {
+    // Five digits were allowed before.
+    $this->user->update(['passcode_hash' => Hash::make('12345')]);
+    $this->actingAs($this->user);
+
+    $this->post(route('passcode.verify'), ['passcode' => '1234'])->assertSessionHasErrors('passcode');
+    expect($this->user->refresh()->passcode_length)->toBeNull();
+
+    $this->post(route('passcode.verify'), ['passcode' => '12345'])->assertSessionHasNoErrors();
+    expect($this->user->refresh()->passcode_length)->toBe(5)
+        ->and(json_encode(AuditLog::all()))->not->toContain('passcode_length');
 });
 
 test('verify correct passcode sets session', function () {
@@ -288,7 +325,7 @@ test('dashboard fully masks account balances when hidden', function () {
     $this->user->update(['hide_dashboard_balance' => true]);
     $this->actingAs($this->user);
 
-    \App\Models\Account::factory()->create([
+    Account::factory()->create([
         'user_id' => $this->user->id,
         'currency_id' => $this->currency->id,
         'balance' => 500,
@@ -300,7 +337,7 @@ test('dashboard fully masks account balances when hidden', function () {
     $response->assertOk();
     $response->assertInertia(fn ($page) => $page
         ->component('Dashboard')
-        ->where('totalBalance', null)
+        ->where('balances', null)
         ->has('accounts', 1, fn ($account) => $account
             ->where('balance', null)
             ->where('balance_hidden', true)
