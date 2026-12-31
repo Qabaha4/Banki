@@ -1,3 +1,4 @@
+import { lessMotion } from '@/lib/motion';
 import { onMounted, ref } from 'vue';
 
 type Appearance = 'light' | 'dark' | 'system';
@@ -38,6 +39,20 @@ const mediaQuery = () => {
     }
 
     return window.matchMedia('(prefers-color-scheme: dark)');
+};
+
+/** Light fades into dark and back, where the browser can. */
+const fadeTheme = (value: Appearance): void => {
+    if (!document.startViewTransition || lessMotion()) {
+        updateTheme(value);
+
+        return;
+    }
+
+    // Changing again before it is done skips the rest, which is no failure.
+    document
+        .startViewTransition(() => updateTheme(value))
+        .ready.catch(() => {});
 };
 
 const getStoredAppearance = () => {
@@ -91,7 +106,7 @@ export function useAppearance() {
         // Store in cookie for SSR...
         setCookie('appearance', value);
 
-        updateTheme(value);
+        fadeTheme(value);
     }
 
     return {
