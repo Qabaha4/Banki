@@ -45,7 +45,8 @@ class ActivitySearch
      */
     public function apply(Builder $query, string $search): void
     {
-        foreach ($this->words($search) as $word) {
+        // Each word costs queries of its own.
+        foreach (array_slice($this->words($search), 0, 8) as $word) {
             $query->where(fn (Builder $entry) => $this->matchWord($entry, $word));
         }
     }

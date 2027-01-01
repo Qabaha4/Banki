@@ -21,7 +21,7 @@ const { t } = useI18n();
 const page = usePage();
 const isSignedIn = computed(() => !!page.props.auth?.user);
 const currentYear = new Date().getFullYear();
-const repository = 'https://github.com/Qabaha4/MoneyAccounts';
+const repository = 'https://github.com/Qabaha4/Banki';
 
 const features = [
     { key: 'accounts', icon: WalletCards },
@@ -69,7 +69,7 @@ const privacy = [
                     <Link
                         :href="login()"
                         view-transition
-                        class="pub-btn pub-btn-quiet px-2.5"
+                        class="pub-btn pub-btn-quiet px-2.5 whitespace-nowrap"
                         data-test="nav-sign-in"
                     >
                         {{ t('public.nav.sign_in') }}
@@ -260,7 +260,9 @@ const privacy = [
             <div
                 class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-6 text-[0.8125rem] text-muted-foreground sm:px-6"
             >
-                <p>© {{ currentYear }} {{ t('app.name') }}</p>
+                <p>
+                    © {{ currentYear }} <bdi>{{ page.props.name }}</bdi>
+                </p>
                 <ul class="flex flex-wrap items-center gap-x-5">
                     <li>
                         <a

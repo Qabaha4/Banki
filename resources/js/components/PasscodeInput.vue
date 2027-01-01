@@ -33,6 +33,12 @@ const props = defineProps<{
 
 const value = defineModel<string>({ default: '' });
 
+// A password field shows each digit for a moment on phones, so the digits are
+// typed into a text field drawn as discs. A browser that can't draw discs keeps
+// the password field.
+const drawsDiscs =
+    typeof CSS !== 'undefined' && CSS.supports('-webkit-text-security', 'disc');
+
 const { t } = useI18n();
 const id = useId();
 const boxes = useTemplateRef<HTMLElement>('boxes');
@@ -89,7 +95,7 @@ watch([() => props.error, value] as const, ([error, now], [before, was]) => {
             v-model="digits"
             type="number"
             dir="ltr"
-            mask
+            :mask="!drawsDiscs"
             :class="
                 centered ? 'justify-center' : 'justify-start rtl:justify-end'
             "
@@ -105,6 +111,7 @@ watch([() => props.error, value] as const, ([error, now], [before, was]) => {
                     :disabled="disabled"
                     :aria-label="t('passcode.digit', { number: index + 1 })"
                     :aria-invalid="error ? true : undefined"
+                    :class="{ '[-webkit-text-security:disc]': drawsDiscs }"
                     class="pub-input h-11 w-full min-w-0 rounded-lg border border-input bg-card text-base font-medium"
                 />
             </PinInputGroup>

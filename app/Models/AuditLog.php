@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 
 class AuditLog extends Model
 {
@@ -56,9 +57,28 @@ class AuditLog extends Model
             'old_values' => $oldValues === null ? null : Arr::except($oldValues, $model->getHidden()),
             'new_values' => $newValues === null ? null : Arr::except($newValues, $model->getHidden()),
             'ip_address' => request()->ip(),
-            'user_agent' => request()->userAgent(),
+            'user_agent' => Str::limit((string) request()->userAgent(), 250, ''),
             'description' => $description ?? static::generateDescription($action, $model),
         ]);
+    }
+
+    /**
+     * Something that matters for safety, by someone who may not be signed in.
+     * Failing to write it down never stops what is being done.
+     */
+    public static function record(string $action, ?User $user, string $description, ?Model $about = null): void
+    {
+        $about ??= $user;
+
+        rescue(fn () => static::create([
+            'user_id' => $user?->id,
+            'action' => $action,
+            'model_type' => $about ? $about::class : User::class,
+            'model_id' => (string) ($about?->getKey() ?? '-'),
+            'ip_address' => request()->ip(),
+            'user_agent' => Str::limit((string) request()->userAgent(), 250, ''),
+            'description' => $description,
+        ]));
     }
 
     private static function generateDescription(string $action, Model $model): string

@@ -51,6 +51,12 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('mcp', fn (Request $request) => Limit::perMinute(120)->by($request->user()?->id));
 
+        // Reading how to sign in is cheap. Registering an app adds a row, and is
+        // open to anyone.
+        RateLimiter::for('oauth', fn (Request $request) => $request->routeIs('mcp.oauth.register')
+            ? [Limit::perMinute(10)->by("register|{$request->ip()}"), Limit::perDay(100)->by("register-day|{$request->ip()}")]
+            : Limit::perMinute(60)->by($request->ip()));
+
         // An AI app stays connected for as long as it is used once in 30 days.
         Passport::tokensExpireIn(CarbonInterval::hour());
         Passport::refreshTokensExpireIn(CarbonInterval::days(30));

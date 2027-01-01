@@ -27,6 +27,9 @@ class AccountController extends Controller
      */
     public function index(Request $request)
     {
+        $filters = $this->filters($request, ['search', 'type', 'currency_id', 'status', 'balance_min', 'balance_max', 'sort_by']);
+        $request->query->replace($filters);
+
         $query = Account::with('currency:'.Currency::SHOWN)
             ->where('user_id', Auth::id())
             ->withMax('transactions', 'transaction_date');
@@ -140,10 +143,17 @@ class AccountController extends Controller
             $this->passcodeService->concealLocked($query->get())
         );
 
+        // Sorted by balance, a withheld one would show where it stands among
+        // the others. Those go last, by name.
+        if (in_array($sortBy, ['balance_asc', 'balance_desc'], true)) {
+            [$withheld, $shown] = $accounts->partition(fn (Account $account) => $account->balance === null);
+            $accounts = $shown->concat($withheld->sortBy('name'))->values();
+        }
+
         return Inertia::render('Accounts/Index', [
             'accounts' => $accounts,
             'currencies' => fn () => Currency::choices(),
-            'filters' => $request->only(['search', 'type', 'currency_id', 'status', 'balance_min', 'balance_max', 'sort_by']),
+            'filters' => $filters,
         ]);
     }
 
@@ -258,7 +268,7 @@ class AccountController extends Controller
         }
 
         // Verify passcode if user has one configured
-        if ($this->passcodeService->hasPasscode() && ! $this->passcodeService->verify($request->passcode ?? '')) {
+        if ($this->passcodeService->hasPasscode() && ! $this->passcodeService->verify($request->input('passcode'))) {
             return back()->withErrors(['passcode' => 'Invalid passcode.']);
         }
 
@@ -282,7 +292,7 @@ class AccountController extends Controller
             'passcode' => ['nullable', 'string', 'max:6'],
         ]);
 
-        if ($this->passcodeService->hasPasscode() && ! $this->passcodeService->verify($request->passcode ?? '')) {
+        if ($this->passcodeService->hasPasscode() && ! $this->passcodeService->verify($request->input('passcode'))) {
             return back()->withErrors(['passcode' => 'Invalid passcode.']);
         }
 
@@ -302,7 +312,7 @@ class AccountController extends Controller
             abort(403);
         }
 
-        if ($account->hide_balance && $this->passcodeService->hasPasscode() && ! $this->passcodeService->verify((string) $request->input('passcode'))) {
+        if ($account->hide_balance && $this->passcodeService->hasPasscode() && ! $this->passcodeService->verify($request->input('passcode'))) {
             return back()->withErrors(['passcode' => 'Invalid passcode.']);
         }
 
@@ -323,7 +333,7 @@ class AccountController extends Controller
             abort(403);
         }
 
-        if ($this->passcodeService->hasPasscode() && ! $this->passcodeService->verify((string) $request->input('passcode'))) {
+        if ($this->passcodeService->hasPasscode() && ! $this->passcodeService->verify($request->input('passcode'))) {
             return back()->withErrors(['passcode' => 'Invalid passcode.']);
         }
 

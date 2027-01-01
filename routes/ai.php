@@ -7,7 +7,7 @@ use Laravel\Mcp\Facades\Mcp;
 
 // How an AI app finds out where to sign in, and introduces itself. It is open
 // to anyone, so it has a limit by address.
-Route::middleware('throttle:60,1')->group(fn () => Mcp::oauthRoutes());
+Route::middleware('throttle:oauth')->group(fn () => Mcp::oauthRoutes());
 
 Mcp::web('/mcp', MoneyServer::class)
     ->middleware(['auth:api', 'verified', 'throttle:mcp', UseAiConnection::class])

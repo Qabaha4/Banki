@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Models\AuditLog;
 use App\Models\Backup;
 use App\Services\BackupService;
 use Illuminate\Http\Request;
@@ -11,15 +12,17 @@ class BackupDownloadController
 {
     public function __invoke(Request $request, Backup $backup, BackupService $service): BinaryFileResponse
     {
-        if (!$backup->isCompleted()) {
+        if (! $backup->isCompleted()) {
             abort(404, 'Backup is not yet completed.');
         }
 
         $path = $service->getDownloadPath($backup);
 
-        if (!$path) {
+        if (! $path) {
             abort(404, 'Backup file not found on disk.');
         }
+
+        AuditLog::record('backup_downloaded', $request->user(), "Downloaded the backup {$backup->filename}", $backup);
 
         return response()->download($path, $backup->filename);
     }

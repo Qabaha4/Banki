@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import { approve } from '@/routes/passport/authorizations';
-import { Head } from '@inertiajs/vue3';
+import { Head, usePage } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -25,6 +25,7 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+const page = usePage();
 
 const chosen = ref(
     props.permissions
@@ -53,7 +54,7 @@ const timezone =
         "
         :description="
             permissions.length
-                ? t('public.auth.connect_body')
+                ? t('public.auth.connect_body', { app: page.props.name })
                 : t('public.auth.connect_off_body', { name: app })
         "
     >

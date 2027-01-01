@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
 import AuthAside from '@/components/auth/AuthAside.vue';
 import BrandMark from '@/components/public/BrandMark.vue';
 import PublicControls from '@/components/public/PublicControls.vue';
@@ -11,7 +12,9 @@ defineProps<{
 
 const { t } = useI18n();
 const currentYear = new Date().getFullYear();
-const repository = 'https://github.com/Qabaha4/MoneyAccounts';
+const repository = 'https://github.com/Qabaha4/Banki';
+
+const page = usePage();
 </script>
 
 <template>
@@ -49,7 +52,9 @@ const repository = 'https://github.com/Qabaha4/MoneyAccounts';
             <footer
                 class="flex flex-wrap items-center justify-between gap-x-5 px-5 py-2 text-xs text-muted-foreground sm:px-8"
             >
-                <p>© {{ currentYear }} {{ t('app.name') }}</p>
+                <p>
+                    © {{ currentYear }} <bdi>{{ page.props.name }}</bdi>
+                </p>
                 <a
                     :href="repository"
                     target="_blank"

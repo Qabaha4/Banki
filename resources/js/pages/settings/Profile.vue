@@ -10,6 +10,7 @@ import { edit } from '@/routes/profile';
 import { send } from '@/routes/verification';
 import { type BreadcrumbItem } from '@/types';
 import { Form, Link, usePage } from '@inertiajs/vue3';
+import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 defineProps<{
@@ -24,6 +25,9 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 const user = usePage().props.auth.user;
+
+// A new address is only accepted with the password.
+const email = ref(user.email);
 </script>
 
 <template>
@@ -56,6 +60,7 @@ const user = usePage().props.auth.user;
                         :error="errors.email"
                         autocomplete="username"
                         required
+                        @input="email = $event.target.value"
                     >
                         <p
                             v-if="mustVerifyEmail && !user.email_verified_at"
@@ -79,6 +84,16 @@ const user = usePage().props.auth.user;
                             {{ t('profile.verification_sent') }}
                         </p>
                     </AuthField>
+                    <AuthField
+                        v-if="email !== user.email || errors.current_password"
+                        id="profile-password"
+                        name="current_password"
+                        type="password"
+                        :label="t('password.current_password')"
+                        :error="errors.current_password"
+                        autocomplete="current-password"
+                        required
+                    />
                     <SaveButton
                         :processing="processing"
                         :saved="recentlySuccessful"

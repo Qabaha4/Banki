@@ -2,8 +2,10 @@
 
 namespace App\Services;
 
+use App\Models\AuditLog;
 use App\Models\Backup;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -30,7 +32,7 @@ class BackupService
 
         $timestamp = now()->format('Ymd-His');
         $random = Str::random(4);
-        $filename = "moneyaccounts-backup-{$timestamp}-{$random}.zip";
+        $filename = "banki-backup-{$timestamp}-{$random}.zip";
         $tempDir = Storage::disk($this->backupsDisk)->path("tmp_{$timestamp}_{$random}");
 
         $backup = Backup::create([
@@ -42,6 +44,7 @@ class BackupService
 
         try {
             $this->ensureDirectoryExists($tempDir);
+            $this->closeToTheWeb();
 
             $this->dumpDatabase($tempDir);
 
@@ -68,6 +71,8 @@ class BackupService
 
             throw $e;
         }
+
+        AuditLog::record('backup_created', Auth::user(), "Created the backup {$filename}", $backup);
 
         return $backup->fresh();
     }
@@ -98,6 +103,10 @@ class BackupService
             'completed_at' => now(),
         ]);
 
+        $this->closeToTheWeb();
+
+        AuditLog::record('backup_uploaded', Auth::user(), "Uploaded the backup {$filename}", $backup);
+
         return $backup;
     }
 
@@ -123,6 +132,8 @@ class BackupService
         }
 
         $backup->delete();
+
+        AuditLog::record('backup_deleted', Auth::user(), "Deleted the backup {$backup->filename}", $backup);
     }
 
     public function getDownloadPath(Backup $backup): ?string
@@ -137,6 +148,19 @@ class BackupService
         }
 
         return null;
+    }
+
+    /**
+     * Backups hold everything. Should a server ever publish the whole folder of
+     * the app, Apache is still told to refuse these.
+     */
+    protected function closeToTheWeb(): void
+    {
+        $disk = Storage::disk($this->backupsDisk);
+
+        if (! $disk->exists('.htaccess')) {
+            $disk->put('.htaccess', "Require all denied\n");
+        }
     }
 
     protected function checkDiskSpace(): void
@@ -217,7 +241,7 @@ class BackupService
             throw new \RuntimeException("Failed to create ZIP archive at: {$zipPath}");
         }
 
-        $baseDirName = 'moneyaccounts-backup-'.now()->format('Ymd-His');
+        $baseDirName = 'banki-backup-'.now()->format('Ymd-His');
 
         $files = new \RecursiveIteratorIterator(
             new \RecursiveDirectoryIterator($sourceDir, \RecursiveDirectoryIterator::SKIP_DOTS),

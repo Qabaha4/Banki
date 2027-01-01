@@ -9,7 +9,7 @@ Streams the backup ZIP archive for download.
 ### Response `200 OK`
 
 - Content-Type: `application/zip`
-- Content-Disposition: `attachment; filename="moneyaccounts-backup-{timestamp}-{random}.zip"`
+- Content-Disposition: `attachment; filename="banki-backup-{timestamp}-{random}.zip"`
 - Content-Length: `{file_size}`
 - Body: raw binary stream of the ZIP file
 

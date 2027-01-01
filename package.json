@@ -1,4 +1,5 @@
 {
+    "name": "banki",
     "private": true,
     "type": "module",
     "scripts": {

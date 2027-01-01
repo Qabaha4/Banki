@@ -76,7 +76,7 @@ export function useNavigation() {
     const links = computed<NavItem[]>(() => [
         {
             title: t('app.github_repo'),
-            href: 'https://github.com/Qabaha4/MoneyAccounts',
+            href: 'https://github.com/Qabaha4/Banki',
             icon: Folder,
         },
         {

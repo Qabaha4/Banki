@@ -38,7 +38,7 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
-            ->brandName('Money Accounts Admin')
+            ->brandName(fn (): string => config('app.name').' Admin')
             ->brandLogo(fn (): View => view('filament.brand'))
             ->brandLogoHeight('2.25rem')
             ->favicon(asset('favicon.svg'))
@@ -64,7 +64,8 @@ class AdminPanelProvider extends PanelProvider
             ->authMiddleware([
                 Authenticate::class,
                 AdminOnly::class,
-            ])
+                // Checked again on every action, not only when a page is opened.
+            ], isPersistent: true)
             ->authGuard('web')
             ->passwordReset()
             ->emailVerification()

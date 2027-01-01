@@ -41,7 +41,7 @@ onMounted(async () => {
 </script>
 
 <template>
-    <Card class="w-full">
+    <Card class="w-full py-6">
         <CardHeader>
             <CardTitle class="flex gap-3">
                 <LockKeyhole class="size-4" />{{
@@ -52,7 +52,7 @@ onMounted(async () => {
                 {{ t('two_factor.recovery_codes_description') }}
             </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent class="px-6 pt-4 pb-0">
             <div
                 class="flex flex-col gap-3 select-none sm:flex-row sm:items-center sm:justify-between"
             >

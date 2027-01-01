@@ -298,3 +298,23 @@ test('a token without a connection does not open anything', function () {
 
     ($this->send)('tools/list')->assertUnauthorized();
 });
+
+test('the AI tab of the activity lists what AI apps added, edited and deleted, and nothing else', function () {
+    $mine = ($this->record)($this->wallet);
+    ($this->inBrowser)();
+    $this->put(route('transactions.update', $mine), ['account_id' => $this->wallet->id, 'type' => 'expense', 'amount' => 6, 'transaction_date' => '2026-05-10']);
+
+    $added = ($this->ask)('add_transaction', ['account_id' => $this->wallet->id, 'type' => 'expense', 'amount' => 20])['transaction']['id'];
+    ($this->ask)('edit_transaction', ['transaction_id' => $added, 'amount' => 25]);
+    ($this->ask)('delete_transaction', ['transaction_id' => $added]);
+    // Kept back here as on the other tab.
+    ($this->ask)('add_transaction', ['account_id' => $this->locked->id, 'type' => 'income', 'amount' => 1]);
+
+    ($this->inBrowser)();
+
+    $this->get(route('activity.index'))->assertInertia(fn ($page) => $page->has('activities.data', 4));
+    $this->get(route('activity.index', ['source' => 'ai']))->assertInertia(fn ($page) => $page
+        ->where('filters.source', 'ai')
+        ->where('activities.data', fn ($entries) => collect($entries)->pluck('action')->sort()->values()->all() === ['created', 'deleted', 'updated']
+            && collect($entries)->every(fn ($entry) => $entry['metadata']['via'] === 'Claude')));
+});

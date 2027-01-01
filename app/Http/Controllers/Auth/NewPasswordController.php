@@ -30,7 +30,7 @@ class NewPasswordController extends Controller
     /**
      * Handle an incoming new password request.
      *
-     * @throws \Illuminate\Validation\ValidationException
+     * @throws ValidationException
      */
     public function store(Request $request): RedirectResponse
     {
@@ -62,8 +62,9 @@ class NewPasswordController extends Controller
             return to_route('login')->with('status', __($status));
         }
 
+        // Saying that there is no such user would tell who has an account here.
         throw ValidationException::withMessages([
-            'email' => [__($status)],
+            'email' => [__($status === Password::InvalidUser ? Password::InvalidToken : $status)],
         ]);
     }
 }

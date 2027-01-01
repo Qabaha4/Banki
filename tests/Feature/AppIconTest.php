@@ -6,12 +6,16 @@ test('every icon the page and the installed app ask for is there', function () {
     $this->withoutVite();
 
     preg_match_all('/<link rel="(?:manifest|icon|apple-touch-icon)" href="([^"]+)"/', $this->get('/')->getContent(), $links);
-    $manifest = json_decode(file_get_contents(public_path('site.webmanifest')), true, flags: JSON_THROW_ON_ERROR);
+    $manifest = $this->get(route('manifest'))->assertOk()->json();
     $files = [...$links[1], ...array_column($manifest['icons'], 'src')];
 
     expect($files)->toHaveCount(8);
 
     foreach ($files as $file) {
+        if (str_starts_with($file, '/site.webmanifest')) {
+            continue;
+        }
+
         expect(public_path(strtok($file, '?')))->toBeFile();
     }
 });

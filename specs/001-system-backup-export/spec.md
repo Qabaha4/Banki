@@ -34,7 +34,7 @@ The system must generate a complete backup of all system data when the admin ini
 - Backup includes uploaded files (avatars, attachments, etc.)
 - Backup is packaged as a single downloadable archive (e.g., ZIP)
 - A progress indicator is shown during backup generation
-- The backup filename includes a timestamp (e.g., `moneyaccounts-backup-20260707-143022.zip`)
+- The backup filename includes a timestamp (e.g., `banki-backup-20260707-143022.zip`)
 - Duplicate backups are allowed (the system appends a counter or timestamp)
 
 ### F-REQ-03: Backup Download

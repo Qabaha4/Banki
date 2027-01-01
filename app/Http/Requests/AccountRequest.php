@@ -43,7 +43,7 @@ class AccountRequest extends FormRequest
             'name' => $nameRule,
             'currency_id' => 'required|exists:currencies,id',
             'type' => 'required|in:checking,savings,credit,investment,cash,other',
-            'initial_balance' => 'nullable|numeric|min:0',
+            'initial_balance' => 'nullable|numeric|min:0|max:99999999999',
             'description' => 'nullable|string|max:1000',
             'is_locked' => 'boolean',
             'hide_balance' => 'boolean',

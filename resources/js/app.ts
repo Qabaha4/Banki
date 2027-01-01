@@ -9,13 +9,12 @@ import { initializeTheme } from './composables/useAppearance';
 import i18n, { loadLocale, loadPageTexts } from './i18n';
 import { followKeyboard } from './lib/keyboard';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
-
 // Downloaded next to the page, so neither waits for the other.
 const texts = loadLocale(document.documentElement.lang);
 
 createInertiaApp({
-    title: (title) => (title ? `${title} - ${appName}` : appName),
+    title: (title, page) =>
+        title ? `${title} - ${page.props.name}` : String(page.props.name),
     resolve: async (name) => {
         const [page] = await Promise.all([
             resolvePageComponent(

@@ -33,7 +33,8 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Nothing is downloaded or uploaded through an address of this disk.
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

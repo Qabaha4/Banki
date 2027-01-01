@@ -22,6 +22,27 @@ Route::get('/', function () {
     return Inertia::render('Welcome');
 })->name('home');
 
+// Served by the app so an installed copy carries the name set in .env.
+Route::get('/site.webmanifest', function () {
+    $icon = fn (int $size): array => [
+        'src' => "/web-app-manifest-{$size}x{$size}.png?v=2",
+        'sizes' => "{$size}x{$size}",
+        'type' => 'image/png',
+        'purpose' => 'maskable any',
+    ];
+
+    return response()->json([
+        'name' => config('app.name'),
+        'short_name' => config('app.name'),
+        'start_url' => '/dashboard',
+        'scope' => '/',
+        'icons' => [$icon(192), $icon(512)],
+        'theme_color' => '#00684f',
+        'background_color' => '#ffffff',
+        'display' => 'standalone',
+    ], headers: ['Content-Type' => 'application/manifest+json']);
+})->name('manifest');
+
 Route::post('/locale', function () {
     $locale = request('locale');
     $supportedLocales = ['en', 'ar'];

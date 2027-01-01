@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
+import Fold from '@/components/Fold.vue';
 import HeadingSmall from '@/components/HeadingSmall.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,7 +13,7 @@ import SettingsLayout from '@/layouts/settings/Layout.vue';
 import { destroy, index, update } from '@/routes/ai';
 import type { BreadcrumbItem } from '@/types';
 import { router } from '@inertiajs/vue3';
-import { Check, Copy, Unplug } from '@lucide/vue';
+import { Check, ChevronDown, Copy, Unplug } from '@lucide/vue';
 import { useClipboard } from '@vueuse/core';
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -44,6 +45,15 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 const saving = ref(false);
+
+// Every app starts closed, and stays as it was left while its settings save.
+const opened = ref(new Set<number>());
+
+const toggle = (connection: Connection): void => {
+    if (!opened.value.delete(connection.id)) {
+        opened.value.add(connection.id);
+    }
+};
 
 const save = (
     connection: Connection,
@@ -168,101 +178,143 @@ const disconnect = (): void => {
                 <article
                     v-for="connection in connections"
                     :key="connection.id"
-                    class="rounded-tile bg-muted p-4"
+                    class="rounded-tile bg-muted"
                     data-test="ai-connection"
                 >
-                    <header class="flex items-start justify-between gap-3">
-                        <div class="min-w-0">
-                            <h4 class="text-base font-semibold break-words">
-                                <bdi>{{ connection.name }}</bdi>
-                            </h4>
-                            <p class="text-[0.8125rem] text-muted-foreground">
-                                {{
-                                    !connection.live
-                                        ? t('ai.expired')
-                                        : connection.last_used_at
-                                          ? t('ai.last_used', {
-                                                date: formatDate(
-                                                    connection.last_used_at,
-                                                ),
-                                            })
-                                          : t('ai.never_used')
-                                }}
-                            </p>
-                        </div>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            class="text-destructive hover:text-destructive"
-                            @click="ask(connection)"
-                        >
-                            <Unplug aria-hidden="true" />
-                            {{ t('ai.disconnect') }}
-                        </Button>
-                    </header>
-
-                    <fieldset
-                        v-if="allowed.length"
-                        class="mt-3"
-                        :aria-label="t('ai.may', { name: connection.name })"
-                    >
-                        <div
-                            v-for="name in allowed"
-                            :key="name"
-                            class="flex min-h-11 items-center justify-between gap-4 border-t border-border py-2"
-                        >
-                            <Label
-                                :for="`${connection.id}-${name}`"
-                                class="leading-normal font-normal"
-                            >
-                                {{ t(`ai.permissions.${name}`) }}
-                            </Label>
-                            <Switch
-                                :id="`${connection.id}-${name}`"
-                                :model-value="
-                                    connection.permissions.includes(name)
-                                "
-                                :disabled="saving"
-                                @update:model-value="
-                                    allow(connection, name, $event)
-                                "
-                            />
-                        </div>
-                    </fieldset>
-
-                    <div class="grid gap-1.5 border-t border-border pt-3">
-                        <Label :for="`${connection.id}-timezone`">
-                            {{ t('ai.timezone') }}
-                        </Label>
-                        <!-- The list is long, and phones show their own well. -->
-                        <select
-                            :id="`${connection.id}-timezone`"
-                            dir="ltr"
-                            class="h-9 w-full rounded-lg border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/20 disabled:opacity-50 pointer-coarse:h-10 md:pointer-fine:text-sm"
-                            :value="connection.timezone"
-                            :disabled="saving"
-                            @change="
-                                save(connection, {
-                                    timezone: (
-                                        $event.target as HTMLSelectElement
-                                    ).value,
-                                })
+                    <h4>
+                        <button
+                            type="button"
+                            class="press-wide flex w-full cursor-pointer items-center justify-between gap-3 rounded-tile p-4 text-start focus-visible:-outline-offset-2"
+                            :aria-expanded="opened.has(connection.id)"
+                            :aria-controls="
+                                opened.has(connection.id)
+                                    ? `ai-app-${connection.id}`
+                                    : undefined
                             "
+                            data-test="ai-connection-toggle"
+                            @click="toggle(connection)"
                         >
-                            <option
-                                v-for="zone in zonesFor(connection)"
-                                :key="zone"
-                                :value="zone"
+                            <span class="min-w-0">
+                                <span
+                                    class="block text-base font-semibold break-words"
+                                >
+                                    <bdi>{{ connection.name }}</bdi>
+                                </span>
+                                <span
+                                    class="block text-[0.8125rem] text-muted-foreground"
+                                >
+                                    {{
+                                        !connection.live
+                                            ? t('ai.expired')
+                                            : connection.last_used_at
+                                              ? t('ai.last_used', {
+                                                    date: formatDate(
+                                                        connection.last_used_at,
+                                                    ),
+                                                })
+                                              : t('ai.never_used')
+                                    }}
+                                </span>
+                            </span>
+                            <ChevronDown
+                                class="size-5 shrink-0 text-muted-foreground transition-transform duration-200"
+                                :class="{
+                                    'rotate-180': opened.has(connection.id),
+                                }"
+                                aria-hidden="true"
+                            />
+                        </button>
+                    </h4>
+
+                    <Fold>
+                        <div
+                            v-if="opened.has(connection.id)"
+                            :id="`ai-app-${connection.id}`"
+                            class="px-4 pb-4"
+                        >
+                            <fieldset
+                                v-if="allowed.length"
+                                :aria-label="
+                                    t('ai.may', { name: connection.name })
+                                "
                             >
-                                {{ zone.replace(/_/g, ' ') }}
-                            </option>
-                        </select>
-                        <p class="text-[0.8125rem] text-muted-foreground">
-                            {{
-                                t('ai.timezone_hint', { name: connection.name })
-                            }}
-                        </p>
-                    </div>
+                                <div
+                                    v-for="name in allowed"
+                                    :key="name"
+                                    class="flex min-h-11 items-center justify-between gap-4 border-t border-border py-2"
+                                >
+                                    <Label
+                                        :for="`${connection.id}-${name}`"
+                                        class="leading-normal font-normal"
+                                    >
+                                        {{ t(`ai.permissions.${name}`) }}
+                                    </Label>
+                                    <Switch
+                                        :id="`${connection.id}-${name}`"
+                                        :model-value="
+                                            connection.permissions.includes(
+                                                name,
+                                            )
+                                        "
+                                        :disabled="saving"
+                                        @update:model-value="
+                                            allow(connection, name, $event)
+                                        "
+                                    />
+                                </div>
+                            </fieldset>
+
+                            <div
+                                class="grid gap-1.5 border-t border-border pt-3"
+                            >
+                                <Label :for="`${connection.id}-timezone`">
+                                    {{ t('ai.timezone') }}
+                                </Label>
+                                <!-- The list is long, and phones show their own well. -->
+                                <select
+                                    :id="`${connection.id}-timezone`"
+                                    dir="ltr"
+                                    class="h-9 w-full rounded-lg border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/20 disabled:opacity-50 pointer-coarse:h-10 md:pointer-fine:text-sm"
+                                    :value="connection.timezone"
+                                    :disabled="saving"
+                                    @change="
+                                        save(connection, {
+                                            timezone: (
+                                                $event.target as HTMLSelectElement
+                                            ).value,
+                                        })
+                                    "
+                                >
+                                    <option
+                                        v-for="zone in zonesFor(connection)"
+                                        :key="zone"
+                                        :value="zone"
+                                    >
+                                        {{ zone.replace(/_/g, ' ') }}
+                                    </option>
+                                </select>
+                                <p
+                                    class="text-[0.8125rem] text-muted-foreground"
+                                >
+                                    {{
+                                        t('ai.timezone_hint', {
+                                            name: connection.name,
+                                        })
+                                    }}
+                                </p>
+                            </div>
+
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                class="mt-4 text-destructive hover:text-destructive"
+                                @click="ask(connection)"
+                            >
+                                <Unplug aria-hidden="true" />
+                                {{ t('ai.disconnect') }}
+                            </Button>
+                        </div>
+                    </Fold>
                 </article>
             </section>
         </SettingsLayout>

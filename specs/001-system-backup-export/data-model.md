@@ -42,11 +42,11 @@ Status never transitions backward. Failed backups can be manually deleted by the
 
 The actual physical file stored at `storage/app/backups/{filename}.zip`.
 
-**Naming convention**: `moneyaccounts-backup-{YYYYMMDD}-{HHMMSS}-{random4}.zip`
+**Naming convention**: `banki-backup-{YYYYMMDD}-{HHMMSS}-{random4}.zip`
 
 **Contents of ZIP**:
 ```
-moneyaccounts-backup-{timestamp}/
+banki-backup-{timestamp}/
 ├── database.sql              # mysqldump output
 └── storage/
     ├── public/

@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import { home } from '@/routes';
-import { Link } from '@inertiajs/vue3';
-import { useI18n } from 'vue-i18n';
+import { Link, usePage } from '@inertiajs/vue3';
 
 defineProps<{
     compact?: boolean;
 }>();
 
-const { t } = useI18n();
+const page = usePage();
 </script>
 
 <template>
@@ -22,7 +21,7 @@ const { t } = useI18n();
             class="text-[0.9375rem] font-semibold whitespace-nowrap"
             :class="{ 'max-[359px]:sr-only': compact }"
         >
-            {{ t('app.name') }}
+            <bdi>{{ page.props.name }}</bdi>
         </span>
     </Link>
 </template>

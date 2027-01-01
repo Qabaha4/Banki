@@ -7,14 +7,14 @@
     <meta name="format-detection" content="telephone=no">
 
     {{-- iPhone and iPad: no zooming in on a field that is tapped. Zooming with two fingers still works there, elsewhere it would not. --}}
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
             document.querySelector('meta[name=viewport]').content += ', maximum-scale=1';
         }
     </script>
 
     {{-- Inline script to apply the correct theme immediately --}}
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         (function() {
             const appearance = '{{ $appearance ?? 'dark' }}';
 
@@ -31,7 +31,7 @@
     </script>
 
     {{-- Tells the server which days the reader means when filtering by date --}}
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         document.cookie = 'timezone=' + encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || '') +
             ';path=/;max-age=31536000;SameSite=Lax';
     </script>
@@ -61,7 +61,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="theme-color" content="#00684f">
-    <meta name="application-name" content="Money Accounts">
+    <meta name="application-name" content="{{ config('app.name') }}">
+    <meta name="apple-mobile-web-app-title" content="{{ config('app.name') }}">
 
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=readex-pro:400,500,600,700" rel="stylesheet" />

@@ -2,9 +2,10 @@
 
 use App\Models\Backup;
 use App\Services\BackupService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 
-uses(\Illuminate\Foundation\Testing\RefreshDatabase::class);
+uses(RefreshDatabase::class);
 
 beforeEach(function () {
     Storage::fake('backups');
@@ -17,7 +18,7 @@ it('creates a backup and stores a zip file on disk', function () {
 
     expect($backup)->toBeInstanceOf(Backup::class);
     expect($backup->status)->toBe(Backup::STATUS_COMPLETED);
-    expect($backup->filename)->toMatch('/^moneyaccounts-backup-\d{8}-\d{6}-[a-z0-9]{4}\.zip$/i');
+    expect($backup->filename)->toMatch('/^banki-backup-\d{8}-\d{6}-[a-z0-9]{4}\.zip$/i');
     expect($backup->file_size)->toBeGreaterThan(0);
     expect($backup->started_at)->not->toBeNull();
     expect($backup->completed_at)->not->toBeNull();
@@ -37,7 +38,7 @@ it('throws exception when deleting a processing backup', function () {
     $service = app(BackupService::class);
 
     $service->delete($backup);
-})->throws(\RuntimeException::class, 'Cannot delete a backup that is currently being generated.');
+})->throws(RuntimeException::class, 'Cannot delete a backup that is currently being generated.');
 
 it('lists backups as a paginated collection', function () {
     Backup::factory()->count(3)->create();

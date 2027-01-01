@@ -1,6 +1,5 @@
 {
   "app": {
-    "name": "Money Accounts",
     "dashboard": "Dashboard",
     "accounts": "Accounts",
     "transactions": "Transactions",
@@ -427,6 +426,11 @@
     "needed_to_save": "Needed to save or delete an account."
   },
   "activity": {
+    "source_label": "Show",
+    "source_all": "All activity",
+    "source_ai": "AI changes",
+    "no_ai_activity": "No AI Changes Yet",
+    "ai_empty_description": "What your AI apps add, edit or delete shows up here.",
     "title": "Activity History",
     "filter": "Filters",
     "type_label": "Type",

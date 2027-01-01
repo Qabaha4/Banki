@@ -52,7 +52,7 @@ Expected: `1`
 ls -la storage/app/backups/
 ```
 
-Expected: `moneyaccounts-backup-*.zip` file present.
+Expected: `banki-backup-*.zip` file present.
 
 ### Scenario 3: Download backup via Filament
 
@@ -81,7 +81,7 @@ After backup creation:
 # Verify backup ZIP contains the uploaded files
 python3 -c "
 import zipfile
-z = zipfile.ZipFile('storage/app/backups/moneyaccounts-backup-*.zip')
+z = zipfile.ZipFile('storage/app/backups/banki-backup-*.zip')
 print([f.filename for f in z.filelist])
 "
 ```

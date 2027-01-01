@@ -24,10 +24,11 @@ class TransactionController extends Controller
      */
     public function index(Request $request)
     {
-        $baseQuery = app(TransactionSearch::class)->query($request->only(['account_id', 'type', 'search', 'date_from', 'date_to']));
+        $filters = $this->filters($request, ['account_id', 'type', 'search', 'sort_by', 'date_from', 'date_to']);
+        $baseQuery = app(TransactionSearch::class)->query($filters);
 
         // Apply sorting
-        $sortBy = $request->get('sort_by', 'transaction_date_desc');
+        $sortBy = $filters['sort_by'] ?? 'transaction_date_desc';
         switch ($sortBy) {
             case 'transaction_date_asc':
                 $baseQuery->orderBy('transaction_date', 'asc');
@@ -72,7 +73,7 @@ class TransactionController extends Controller
         return Inertia::render('Transactions/Index', [
             'transactions' => $transactions,
             'accounts' => $accounts,
-            'filters' => $request->only(['account_id', 'type', 'search', 'sort_by', 'date_from', 'date_to']),
+            'filters' => $filters,
             'stats' => $stats,
         ]);
     }

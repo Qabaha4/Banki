@@ -13,6 +13,11 @@ class AdminUserSeeder extends Seeder
      */
     public function run(): void
     {
+        // The password here is known to anyone who reads this file.
+        if (app()->isProduction()) {
+            return;
+        }
+
         // Create admin user
         User::withTrashed()->firstOrCreate(
             ['email' => 'admin@example.com'],

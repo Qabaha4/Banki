@@ -1,6 +1,5 @@
 {
   "app": {
-    "name": "حسابات المال",
     "dashboard": "لوحة التحكم",
     "github_repo": "مستودع Github",
     "developer": "المطور",
@@ -427,6 +426,11 @@
     "needed_to_save": "مطلوب لحفظ الحساب أو حذفه."
   },
   "activity": {
+    "source_label": "عرض",
+    "source_all": "كل النشاطات",
+    "source_ai": "الذكاء الاصطناعي",
+    "no_ai_activity": "لا توجد تغييرات من الذكاء الاصطناعي بعد",
+    "ai_empty_description": "ما تضيفه تطبيقات الذكاء الاصطناعي أو تعدّله أو تحذفه يظهر هنا.",
     "title": "سجل النشاطات",
     "filter": "تصفية",
     "type_label": "النوع",

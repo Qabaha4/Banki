@@ -75,7 +75,7 @@ jobs:
       - name: Check the server and back it up
         run: |
           ssh -p ${{ secrets.PORT }} -o StrictHostKeyChecking=no ${{ secrets.USERNAME }}@${{ secrets.HOST }} \
-            "bash -s -- '/home/${{ secrets.USERNAME }}/domains/${{ secrets.DEPLOY_PATH }}' '/home/${{ secrets.USERNAME }}/moneyaccounts-backups'" \
+            "bash -s -- '/home/${{ secrets.USERNAME }}/domains/${{ secrets.DEPLOY_PATH }}' '/home/${{ secrets.USERNAME }}/banki-backups'" \
             < .github/scripts/protect-live-site.sh
 
       - name: Deploy to Hostinger

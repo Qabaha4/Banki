@@ -24,10 +24,6 @@ class PasscodeController extends Controller
             return back();
         }
 
-        if ($passcodeService->hasPasscode()) {
-            Activity::log('passcode_failed', null, $request->user(), 'Failed passcode verification attempt', null, 'passcode');
-        }
-
         return back()->withErrors(['passcode' => 'Invalid passcode.']);
     }
 }
