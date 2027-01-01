@@ -72,10 +72,21 @@ jobs:
           # Add host to known hosts
           ssh-keyscan -p ${{ secrets.PORT }} ${{ secrets.HOST }} >> ~/.ssh/known_hosts
 
+      - name: Check the server and back it up
+        run: |
+          ssh -p ${{ secrets.PORT }} -o StrictHostKeyChecking=no ${{ secrets.USERNAME }}@${{ secrets.HOST }} \
+            "bash -s -- '/home/${{ secrets.USERNAME }}/domains/${{ secrets.DEPLOY_PATH }}' '/home/${{ secrets.USERNAME }}/moneyaccounts-backups'" \
+            < .github/scripts/protect-live-site.sh
+
       - name: Deploy to Hostinger
         run: |
-          # Upload files using rsync
+          # Upload files using rsync. What only exists on the server is kept:
+          # its settings, and everything in storage, such as backups.
           rsync -avz --delete \
+            --filter='P /.env' \
+            --filter='P /.htaccess' \
+            --filter='P /public/storage' \
+            --filter='P /storage/***' \
             -e "ssh -p ${{ secrets.PORT }} -o StrictHostKeyChecking=no" \
             deployment/ \
             ${{ secrets.USERNAME }}@${{ secrets.HOST }}:/home/${{ secrets.USERNAME }}/domains/${{ secrets.DEPLOY_PATH }}/
@@ -84,6 +95,7 @@ jobs:
         run: |
           # Run Laravel setup commands on the server
           ssh -p ${{ secrets.PORT }} -o StrictHostKeyChecking=no ${{ secrets.USERNAME }}@${{ secrets.HOST }} << 'EOF'
+            set -e
             cd /home/${{ secrets.USERNAME }}/domains/${{ secrets.DEPLOY_PATH }}
             
             # Set proper permissions
@@ -93,6 +105,9 @@ jobs:
             # Clear and cache config
             php artisan config:clear
             php artisan config:cache
+            
+            # Update the database
+            php artisan migrate --force
             
             # Clear and cache routes
             php artisan route:clear
