@@ -44,8 +44,15 @@ class Activity extends Model
         return $this->morphTo();
     }
 
+    /**
+     * What an AI app did is marked with the name of that app.
+     */
     public static function log(string $action, ?Model $subject, User $user, string $description, ?array $metadata = null, ?string $subjectType = null): self
     {
+        if ($app = AiConnection::current()) {
+            $metadata = [...$metadata ?? [], 'via' => $app->name];
+        }
+
         return static::create([
             'user_id' => $user->id,
             'subject_type' => $subjectType ?? ($subject ? get_class($subject) : 'report'),

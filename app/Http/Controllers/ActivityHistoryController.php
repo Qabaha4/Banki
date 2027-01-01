@@ -53,12 +53,12 @@ class ActivityHistoryController extends Controller
 
         $deleted = app(DeletedTransactions::class);
         $activities->getCollection()
-            ->filter(fn (Activity $activity) => $activity->action === 'deleted' && $activity->subject_type === Transaction::class && $deleted->find($activity->subject_id))
+            ->filter(fn (Activity $activity) => $activity->action === 'deleted' && $activity->subject_type === Transaction::class && $deleted->find($activity->subject_id, $activity))
             ->each->setAttribute('restorable', 'undo');
 
         // The numbers behind the names are only for restoring.
         $activities->getCollection()->each(fn (Activity $activity) => $activity->metadata = $activity->metadata
-            ? Arr::except($activity->metadata, 'before')
+            ? Arr::except($activity->metadata, ['before', DeletedTransactions::KEPT_ROW])
             : null);
 
         return Inertia::render('Activity/Index', [

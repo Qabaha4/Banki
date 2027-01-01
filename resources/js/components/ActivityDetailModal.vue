@@ -19,7 +19,7 @@ import { restore as restoreEdit } from '@/routes/activity';
 import { restore as restoreTransaction } from '@/routes/transactions';
 import type { ActivityEntry } from '@/types/ledger';
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { ArrowRight, RotateCcw } from '@lucide/vue';
+import { ArrowRight, RotateCcw, Sparkles } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -216,6 +216,16 @@ const restore = (): void => {
                         <DialogDescription class="mt-0.5 text-sm">
                             {{ when }}
                         </DialogDescription>
+                        <p
+                            v-if="entry.metadata?.via"
+                            class="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground"
+                            data-test="activity-via"
+                        >
+                            <Sparkles class="size-3.5" aria-hidden="true" />
+                            {{
+                                t('activity.via', { name: entry.metadata.via })
+                            }}
+                        </p>
                     </div>
                 </div>
 

@@ -67,6 +67,8 @@ export interface ActivityEntry {
     currency: string | null;
     metadata: {
         account_name?: string;
+        /** The AI app that did it. */
+        via?: string;
         changes?: Record<string, { from?: unknown; to?: unknown }>;
     } | null;
     created_at: string;
