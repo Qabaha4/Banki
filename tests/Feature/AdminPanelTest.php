@@ -42,6 +42,7 @@ test('admin panel pages render for an admin', function (string $path) {
     'currencies' => '/admin/currencies',
     'create currency' => '/admin/currencies/create',
     'edit currency' => '/admin/currencies/{currency}/edit',
+    'AI apps' => '/admin/ai-apps',
     'audit logs' => '/admin/audit-logs',
     'backups' => '/admin/backups',
     'profile' => '/admin/profile',
