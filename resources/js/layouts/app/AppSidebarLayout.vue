@@ -12,7 +12,8 @@ import { usePinnedField } from '@/composables/usePinnedField';
 import { usePageLoading } from '@/composables/usePageLoading';
 import { hasField } from '@/lib/hasField';
 import type { BreadcrumbItemType } from '@/types';
-import { useTemplateRef } from 'vue';
+import { usePage } from '@inertiajs/vue3';
+import { computed, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 interface Props {
@@ -26,6 +27,16 @@ withDefaults(defineProps<Props>(), {
 
 const { t } = useI18n();
 const loadingPath = usePageLoading();
+
+// Between two settings pages the menu stays, and only the page beside it is
+// outlined: the settings layout does that itself.
+const page = usePage();
+const coveringPath = computed(() =>
+    loadingPath.value?.startsWith('/settings') &&
+    page.url.startsWith('/settings')
+        ? null
+        : loadingPath.value,
+);
 const pinnedAt = usePinnedField(useTemplateRef<HTMLElement>('field'));
 
 useIdleRelock();
@@ -56,6 +67,7 @@ useIdleRelock();
                 :breadcrumbs="breadcrumbs"
                 :field="loadingPath ? hasField(loadingPath) : !!$slots.field"
                 :field-class="fieldOff && !loadingPath ? 'field-off' : ''"
+                :loading="loadingPath !== null"
                 :pinned="pinnedAt !== null"
             >
                 <template v-if="$slots.actions && !loadingPath" #actions>
@@ -64,16 +76,16 @@ useIdleRelock();
             </AppHeader>
             <!-- Laid over the old page, which keeps its height and scroll position. -->
             <div
-                v-if="loadingPath"
+                v-if="coveringPath"
                 class="sticky top-[calc(env(safe-area-inset-top)+3.5rem)] z-10 h-0"
                 :class="pinnedAt === null ? 'md:top-0' : 'md:top-18'"
             >
-                <PageSkeleton :path="loadingPath" />
+                <PageSkeleton :path="coveringPath" />
             </div>
             <div
                 class="contents"
                 data-page-body
-                :class="{ invisible: loadingPath }"
+                :class="{ invisible: coveringPath }"
                 :aria-busy="loadingPath !== null"
             >
                 <div

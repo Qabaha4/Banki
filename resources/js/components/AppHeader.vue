@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AppSearch from '@/components/AppSearch.vue';
+import { Skeleton } from '@/components/ui/skeleton';
 import { dashboard } from '@/routes';
 import type { BreadcrumbItemType } from '@/types';
 import { Head, Link } from '@inertiajs/vue3';
@@ -14,6 +15,8 @@ const props = defineProps<{
     fieldClass?: string;
     /** Stays in view on a wide screen too. */
     pinned?: boolean;
+    /** Another page is on its way: this one's name and way back are gone. */
+    loading?: boolean;
 }>();
 
 const { t } = useI18n();
@@ -45,7 +48,7 @@ const parent = computed(() => {
             ]"
         >
             <Link
-                v-if="parent"
+                v-if="parent && !loading"
                 :href="parent.href"
                 class="press -ms-3 flex size-10 shrink-0 items-center justify-center rounded-full"
                 :class="field ? 'hover:bg-current/12' : 'hover:bg-accent'"
@@ -61,7 +64,13 @@ const parent = computed(() => {
                 class="min-w-0 flex-1 truncate text-left font-semibold rtl:text-right"
                 :class="field ? 'text-base' : 'text-xl'"
             >
-                {{ title }}
+                <Skeleton
+                    v-if="loading"
+                    class="h-5 w-36"
+                    :class="{ 'bg-field-foreground/20': field }"
+                    aria-hidden="true"
+                />
+                <template v-else>{{ title }}</template>
             </h1>
 
             <AppSearch :compact="field" />

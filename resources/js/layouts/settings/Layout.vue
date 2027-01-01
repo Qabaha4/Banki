@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SettingsSkeleton from '@/components/SettingsSkeleton.vue';
 import SlidingHighlight from '@/components/SlidingHighlight.vue';
 import { usePageLoading } from '@/composables/usePageLoading';
 import { toUrl, urlIsActive } from '@/lib/utils';
@@ -33,6 +34,12 @@ const items = [
 const next = usePageLoading(0);
 const current = computed(() =>
     items.findIndex((item) => urlIsActive(item.href, next.value ?? page.url)),
+);
+
+// The page beside the menu, when another one of these is on its way.
+const loadingPath = usePageLoading();
+const loading = computed(() =>
+    loadingPath.value?.startsWith('/settings') ? loadingPath.value : null,
 );
 
 const list = useTemplateRef<HTMLElement>('list');
@@ -97,10 +104,17 @@ onMounted(() => {
             </ul>
         </nav>
 
-        <div
-            class="page-in min-w-0 space-y-7 *:not-first:border-t *:not-first:border-border *:not-first:pt-7"
-        >
-            <slot />
+        <div class="min-w-0">
+            <div v-if="loading" role="status" data-test="settings-skeleton">
+                <span class="sr-only">{{ t('common.loading') }}</span>
+                <SettingsSkeleton :path="loading" aria-hidden="true" />
+            </div>
+            <div
+                v-show="!loading"
+                class="page-in space-y-7 *:not-first:border-t *:not-first:border-border *:not-first:pt-7"
+            >
+                <slot />
+            </div>
         </div>
     </div>
 </template>

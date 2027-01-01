@@ -72,7 +72,8 @@ const put = (place: Place | null, slide: boolean): void => {
                   .map((property) => `${property} 0.38s ${EASE}`)
                   .join()
             : 'none';
-    style.visibility = place ? 'visible' : 'hidden';
+    // Nothing of its own when shown, so that it is hidden along with its page.
+    style.visibility = place ? '' : 'hidden';
 
     if (place) {
         style.translate = `${place.x}px ${place.y}px`;

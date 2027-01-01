@@ -165,7 +165,19 @@ php artisan backup:restore {backup-id}
 
 ## Deployment
 
-A push to `main` runs [the deploy workflow](.github/workflows/deploy.yml): it builds the assets, backs up the live site, uploads the new files, runs migrations and rebuilds the caches. The server keeps its own `.env` and `storage`.
+Build the assets, upload the app, and keep the server's own `.env` and `storage`. Back up first.
+
+```bash
+composer install --no-dev --optimize-autoloader
+npm ci && npm run build
+```
+
+Then, on the server:
+
+```bash
+php artisan migrate --force
+php artisan optimize
+```
 
 ## Contributing
 
