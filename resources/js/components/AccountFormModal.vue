@@ -1,349 +1,358 @@
-<template>
-  <Dialog v-model:open="isOpen">
-    <DialogContent class="sm:max-w-[500px]">
-      <DialogHeader>
-        <DialogTitle>{{ isEditing ? t('accounts.edit_title') : t('accounts.create_title') }}</DialogTitle>
-        <DialogDescription>
-          {{ isEditing ? t('accounts.edit_description') : t('accounts.create_description') }}
-        </DialogDescription>
-      </DialogHeader>
-
-      <form @submit.prevent="submit" class="space-y-4">
-        <div class="grid gap-4">
-          <!-- Account Name -->
-          <div class="space-y-2">
-            <Label for="name">{{ t('accounts.name_label') }}</Label>
-            <Input
-              id="name"
-              v-model="form.name"
-              type="text"
-              :placeholder="t('accounts.name_placeholder')"
-              :class="{ 'border-red-500': form.errors.name }"
-              required
-            />
-            <p v-if="form.errors.name" class="text-sm text-red-600">{{ form.errors.name }}</p>
-          </div>
-
-          <!-- Currency -->
-          <div class="space-y-2">
-            <Label for="currency_id">{{ t('accounts.currency_label') }}</Label>
-            <Select v-model="form.currency_id" required>
-              <SelectTrigger :class="{ 'border-red-500': form.errors.currency_id }">
-                <SelectValue :placeholder="t('accounts.currency_placeholder')" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem 
-                  v-for="currency in currencies" 
-                  :key="currency.id" 
-                  :value="currency.id.toString()"
-                >
-                  {{ currency.code }} - {{ currency.name }} ({{ currency.symbol }})
-                </SelectItem>
-              </SelectContent>
-            </Select>
-            <p v-if="form.errors.currency_id" class="text-sm text-red-600">{{ form.errors.currency_id }}</p>
-          </div>
-
-          <!-- Account Type -->
-          <div class="space-y-2">
-            <Label for="type">{{ t('accounts.type_label') }}</Label>
-            <Select v-model="form.type" required>
-              <SelectTrigger :class="{ 'border-red-500': form.errors.type }">
-                <SelectValue :placeholder="t('accounts.type_placeholder')" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="checking">{{ t('accounts.checking') }}</SelectItem>
-                <SelectItem value="savings">{{ t('accounts.savings') }}</SelectItem>
-                <SelectItem value="credit">{{ t('accounts.credit') }}</SelectItem>
-                <SelectItem value="investment">{{ t('accounts.investment') }}</SelectItem>
-                <SelectItem value="cash">{{ t('accounts.cash') }}</SelectItem>
-                <SelectItem value="other">{{ t('accounts.other') }}</SelectItem>
-              </SelectContent>
-            </Select>
-            <p v-if="form.errors.type" class="text-sm text-red-600">{{ form.errors.type }}</p>
-          </div>
-
-          <!-- Initial Balance (only for create) -->
-          <div v-if="!isEditing" class="space-y-2">
-            <Label for="initial_balance">{{ t('accounts.initial_balance_label') }}</Label>
-            <Input
-              id="initial_balance"
-              v-model="form.initial_balance"
-              type="number"
-              step="0.01"
-              min="0"
-              :placeholder="t('accounts.initial_balance_placeholder')"
-              :class="{ 'border-red-500': form.errors.initial_balance }"
-            />
-            <p v-if="form.errors.initial_balance" class="text-sm text-red-600">{{ form.errors.initial_balance }}</p>
-          </div>
-
-          <!-- Current Balance (read-only for edit) -->
-          <div v-if="isEditing && account" class="space-y-2">
-            <Label>{{ t('accounts.current_balance') }}</Label>
-            <div class="p-3 bg-muted rounded-lg border border-border/50">
-              <span class="text-lg font-semibold" :class="(account.balance ?? 0) >= 0 ? 'text-success' : 'text-destructive'">
-                {{ account.currency.symbol }}{{ formatAmount(account.balance) }}
-              </span>
-            </div>
-            <p class="text-sm text-muted-foreground">
-              {{ t('accounts.balance_auto_calc') }}
-            </p>
-          </div>
-
-          <!-- Active Status -->
-          <div dir="ltr" class="flex rtl:justify-end items-center space-x-2 ">
-            <Switch
-              id="is_active"
-              v-model="form.is_active"
-            />
-            <Label for="is_active">{{ t('accounts.active_account') }}</Label>
-          </div>
-
-          <!-- Passcode (edit only) -->
-          <div v-if="isEditing" class="space-y-2 pt-4 border-t">
-            <Label for="edit-passcode">{{ t('passcode.edit_passcode_label') }}</Label>
-            <Input
-              id="edit-passcode"
-              v-model="form.passcode"
-              type="password"
-              inputmode="numeric"
-              maxlength="6"
-              autocomplete="off"
-              :disabled="!props.hasPasscode"
-              :placeholder="t('passcode.edit_passcode_placeholder')"
-            />
-            <p v-if="form.errors.passcode" class="text-sm text-red-600">{{ form.errors.passcode }}</p>
-          </div>
-
-          <!-- Lock & Hide Toggles (edit only) -->
-          <div v-if="isEditing" class="flex flex-col gap-3 pt-4 border-t">
-            <div dir="ltr" class="flex rtl:justify-end items-center space-x-2">
-              <Switch
-                id="is_locked"
-                v-model="form.is_locked"
-                :disabled="!props.hasPasscode"
-              />
-              <Label for="is_locked">{{ t('passcode.lock_account') }}</Label>
-            </div>
-            <div dir="ltr" class="flex rtl:justify-end items-center space-x-2">
-              <Switch
-                id="hide_balance"
-                v-model="form.hide_balance"
-                :disabled="!props.hasPasscode"
-              />
-              <Label for="hide_balance">{{ t('passcode.hide_balance') }}</Label>
-            </div>
-            <p v-if="isEditing && !props.hasPasscode" class="text-sm text-muted-foreground">
-              {{ t('passcode.setup_required') }}
-              <Link :href="'/settings/passcode'" class="text-primary underline underline-offset-2">
-                {{ t('passcode.settings_link') }}
-              </Link>
-            </p>
-          </div>
-        </div>
-
-        <DialogFooter class="flex justify-between sm:justify-between items-center w-full">
-          <Button 
-            v-if="isEditing" 
-            variant="destructive" 
-            type="button" 
-            @click="confirmDelete"
-            :disabled="deleting || form.processing"
-            class="disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <LoadingSpinner v-if="deleting" class="w-4 h-4 me-2" />
-            <Trash2 v-else class="w-4 h-4 me-2" />
-            {{ deleting ? t('accounts.deleting') : t('common.delete') }}
-          </Button>
-          <span v-else></span>
-          
-          <div class="flex gap-2">
-            <Button 
-              type="submit" 
-              :disabled="form.processing || deleting"
-              class="disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <LoadingSpinner v-if="form.processing" class="w-4 h-4 me-2" />
-              <Save v-else-if="isEditing" class="w-4 h-4 me-2" />
-              <Plus v-else class="w-4 h-4 me-2" />
-              {{ form.processing 
-                ? (isEditing ? t('accounts.updating') : t('accounts.creating'))
-                : (isEditing ? t('accounts.update_account') : t('accounts.create_account')) }}
-            </Button>
-          </div>
-        </DialogFooter>
-      </form>
-    </DialogContent>
-    <ConfirmDialog
-      :open="showDeleteConfirm"
-      :message="t('accounts.confirm_delete_with_name', { name: props.account?.name || '' })"
-      @update:open="showDeleteConfirm = $event"
-      @confirm="handleDeleteConfirmed"
-      @cancel="showDeleteConfirm = false"
-    />
-  </Dialog>
-</template>
-
 <script setup lang="ts">
-import { computed, watch, ref } from 'vue'
-import { useForm, router, Link } from '@inertiajs/vue3'
-import { useI18n } from 'vue-i18n'
-import { useFormatting } from '@/composables/useFormatting'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Switch } from '@/components/ui/switch'
-import ConfirmDialog from '@/components/ConfirmDialog.vue'
-import { Trash2, Save, Plus } from 'lucide-vue-next'
-import accountRoutes from '@/routes/accounts'
-import LoadingSpinner from '@/components/LoadingSpinner.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
+import FormField from '@/components/FormField.vue';
+import PasscodeInput from '@/components/PasscodeInput.vue';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
+import { useFormatting } from '@/composables/useFormatting';
+import { usePasscodeError } from '@/composables/usePasscodeError';
+import { usePasscodeLength } from '@/composables/usePasscodeLength';
+import { useTick } from '@/composables/useTick';
+import { focusFirstError, focusOnOpen } from '@/lib/focus';
+import accountRoutes from '@/routes/accounts';
+import { show as passcodeSettings } from '@/routes/passcode';
+import type { Account, Currency } from '@/types/ledger';
+import { Link, router, useForm } from '@inertiajs/vue3';
+import { Trash2 } from '@lucide/vue';
+import { computed, nextTick, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 
-const { t } = useI18n()
-const { formatAmount } = useFormatting()
+const props = withDefaults(
+    defineProps<{
+        currencies: Currency[];
+        /** The account to change; a new one is created without it. */
+        account?: Account | null;
+        hasPasscode?: boolean;
+    }>(),
+    { account: null, hasPasscode: false },
+);
 
-interface Currency {
-  id: number
-  code: string
-  symbol: string
-  name: string
-}
+const emit = defineEmits<{ success: [] }>();
 
-interface Account {
-  id: string
-  name: string
-  balance: number
-  initial_balance: number
-  is_active: boolean
-  type: string
-  currency_id: number
-  currency: Currency
-  created_at: string
-  updated_at: string
-}
+const open = defineModel<boolean>('open', { required: true });
 
-interface Props {
-  open: boolean
-  currencies: Currency[]
-  account?: Account | null
-  hasPasscode: boolean
-}
+const { t } = useI18n();
+const { currencyName } = useFormatting();
 
-interface Emits {
-  (e: 'update:open', value: boolean): void
-  (e: 'success'): void
-}
+const isEditing = computed(() => props.account !== null);
 
-const props = withDefaults(defineProps<Props>(), {
-  account: null,
-  hasPasscode: false,
-})
+const values = () => ({
+    name: props.account?.name ?? '',
+    currency_id: props.account ? String(props.account.currency_id) : '',
+    type: props.account?.type ?? 'checking',
+    initial_balance: (props.account?.initial_balance ?? '') as string | number,
+    is_locked: props.account?.is_locked ?? false,
+    hide_balance: props.account?.hide_balance ?? false,
+    passcode: '',
+});
 
-const emit = defineEmits<Emits>()
+const form = useForm(values());
+const { error, refuse, clear } = usePasscodeError();
+const { needed } = usePasscodeLength();
 
-const isOpen = computed({
-  get: () => props.open,
-  set: (value) => emit('update:open', value)
-})
-
-const isEditing = computed(() => !!props.account)
-const deleting = ref(false)
-const showDeleteConfirm = ref(false)
-
-const form = useForm({
-  name: '',
-  currency_id: '',
-  type: 'checking',
-  initial_balance: '',
-  is_active: true,
-  passcode: '',
-  is_locked: false,
-  hide_balance: false,
-})
-
-// Watch for account changes to populate form
-watch(() => props.account, (account) => {
-  if (account) {
-    form.name = account.name
-    form.currency_id = account.currency_id.toString()
-    form.type = account.type
-    form.is_active = account.is_active
-    form.initial_balance = account.initial_balance.toString()
-    form.is_locked = (account as any).is_locked ?? false
-    form.hide_balance = (account as any).hide_balance ?? false
-    form.passcode = ''
-  } else {
-    // Reset form for create
-    form.reset()
-    form.type = 'checking'
-    form.is_active = true
-  }
-}, { immediate: true })
-
-// Watch for modal open/close to populate or reset form
-watch(isOpen, (open) => {
-  if (open && props.account) {
-    // Populate form when modal opens for editing
-    form.name = props.account.name
-    form.currency_id = props.account.currency_id.toString()
-    form.type = props.account.type
-    form.is_active = props.account.is_active
-    form.initial_balance = props.account.initial_balance.toString()
-    form.is_locked = (props.account as any).is_locked ?? false
-    form.hide_balance = (props.account as any).hide_balance ?? false
-    form.passcode = ''
-    form.clearErrors()
-  } else if (!open) {
-    // Reset form when modal closes
-    form.reset()
-    form.clearErrors()
-  }
-})
-
-const submit = () => {
-  if (isEditing.value && props.account) {
-    form.put(accountRoutes.update(props.account.id).url, {
-      onSuccess: () => {
-        closeModal()
-        emit('success')
-      }
-    })
-  } else {
-    form.post(accountRoutes.store().url, {
-      onSuccess: () => {
-        closeModal()
-        emit('success')
-      }
-    })
-  }
-}
-
-const closeModal = () => {
-  isOpen.value = false
-}
-
-const confirmDelete = () => {
-  showDeleteConfirm.value = true
-}
-
-const handleDeleteConfirmed = () => {
-  if (!props.account) return
-  showDeleteConfirm.value = false
-  deleting.value = true
-
-  router.delete(accountRoutes.destroy(props.account.id).url, {
-    onSuccess: () => {
-      closeModal()
-      emit('success')
-    },
-    onError: (errors) => {
-      console.error('Delete failed:', errors)
-    },
-    onFinish: () => {
-      deleting.value = false
+watch(open, (isOpen) => {
+    if (isOpen) {
+        form.clearErrors();
+        clear();
+        Object.assign(form, values());
     }
-  })
-}
+});
+
+const types = ['checking', 'savings', 'credit', 'investment', 'cash', 'other'];
+
+const switches = computed(() =>
+    isEditing.value && props.hasPasscode
+        ? [
+              { key: 'is_locked' as const, label: t('passcode.lock_account') },
+              {
+                  key: 'hide_balance' as const,
+                  label: t('passcode.hide_balance'),
+              },
+          ]
+        : [],
+);
+
+const { ticked, tick } = useTick(open);
+
+const done = (): void => {
+    open.value = false;
+    emit('success');
+};
+
+const submit = (): void => {
+    if (form.processing || ticked.value) {
+        return;
+    }
+
+    clear();
+
+    const options = {
+        preserveScroll: true,
+        onSuccess: () => tick(done),
+        onError: (errors: Record<string, string>) => {
+            if (errors.passcode) {
+                refuse(errors);
+            }
+
+            form.passcode = '';
+            void nextTick(focusFirstError);
+        },
+    };
+
+    if (props.account) {
+        form.put(accountRoutes.update(props.account.id).url, options);
+    } else {
+        form.post(accountRoutes.store().url, options);
+    }
+};
+
+const confirming = ref(false);
+const deleting = ref(false);
+
+const destroy = (): void => {
+    confirming.value = false;
+
+    if (!props.account) {
+        return;
+    }
+
+    deleting.value = true;
+    clear();
+    router.delete(accountRoutes.destroy(props.account.id).url, {
+        data: { passcode: form.passcode },
+        preserveScroll: true,
+        onSuccess: done,
+        onError: (errors) => {
+            form.passcode = '';
+            refuse(errors);
+            void nextTick(focusFirstError);
+        },
+        onFinish: () => (deleting.value = false),
+    });
+};
 </script>
+
+<template>
+    <Dialog v-model:open="open">
+        <DialogContent
+            class="sm:max-w-md"
+            data-test="account-form"
+            @open-auto-focus="
+                focusOnOpen($event, isEditing ? undefined : '#name')
+            "
+        >
+            <DialogTitle class="pe-8 text-lg font-semibold">
+                {{
+                    isEditing
+                        ? t('accounts.edit_title')
+                        : t('accounts.create_title')
+                }}
+            </DialogTitle>
+            <DialogDescription class="sr-only">
+                {{
+                    isEditing
+                        ? t('accounts.edit_description')
+                        : t('accounts.create_description')
+                }}
+            </DialogDescription>
+
+            <form class="grid gap-3.5" @submit.prevent="submit">
+                <FormField
+                    for="name"
+                    :label="t('accounts.name_label')"
+                    :error="form.errors.name"
+                >
+                    <Input
+                        id="name"
+                        v-model="form.name"
+                        type="text"
+                        dir="auto"
+                        class="rtl:text-right"
+                        :placeholder="t('accounts.name_placeholder')"
+                        :aria-invalid="form.errors.name ? true : undefined"
+                        required
+                    />
+                </FormField>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <FormField
+                        for="type"
+                        :label="t('accounts.type_label')"
+                        :error="form.errors.type"
+                    >
+                        <Select v-model="form.type" required>
+                            <SelectTrigger
+                                id="type"
+                                class="w-full"
+                                :aria-invalid="
+                                    form.errors.type ? true : undefined
+                                "
+                            >
+                                <SelectValue
+                                    :placeholder="
+                                        t('accounts.type_placeholder')
+                                    "
+                                />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem
+                                    v-for="type in types"
+                                    :key="type"
+                                    :value="type"
+                                >
+                                    {{ t(`accounts.${type}`) }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </FormField>
+                    <FormField
+                        for="currency_id"
+                        :label="t('accounts.currency_label')"
+                        :error="form.errors.currency_id"
+                    >
+                        <Select v-model="form.currency_id" required>
+                            <SelectTrigger
+                                id="currency_id"
+                                class="w-full"
+                                :aria-invalid="
+                                    form.errors.currency_id ? true : undefined
+                                "
+                            >
+                                <SelectValue
+                                    :placeholder="t('accounts.choose_currency')"
+                                />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem
+                                    v-for="currency in currencies"
+                                    :key="currency.id"
+                                    :value="String(currency.id)"
+                                >
+                                    {{ currency.code }}
+                                    {{ currencyName(currency) }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </FormField>
+                </div>
+
+                <FormField
+                    v-if="!isEditing"
+                    for="initial_balance"
+                    :label="t('accounts.initial_balance_label')"
+                    :error="form.errors.initial_balance"
+                >
+                    <Input
+                        id="initial_balance"
+                        v-model="form.initial_balance"
+                        type="number"
+                        inputmode="decimal"
+                        step="any"
+                        min="0"
+                        placeholder="0.00"
+                        dir="ltr"
+                        class="rtl:text-right"
+                        :aria-invalid="
+                            form.errors.initial_balance ? true : undefined
+                        "
+                    />
+                </FormField>
+
+                <div
+                    v-if="switches.length"
+                    class="divide-y divide-border rounded-tile bg-muted px-1.5"
+                >
+                    <div
+                        v-for="{ key, label } in switches"
+                        :key="key"
+                        class="flex min-h-11 items-center justify-between gap-3 px-2.5"
+                    >
+                        <Label :for="key" class="flex-1 py-3 font-normal">
+                            {{ label }}
+                        </Label>
+                        <Switch :id="key" v-model="form[key]" />
+                    </div>
+                </div>
+
+                <PasscodeInput
+                    v-if="isEditing && hasPasscode"
+                    v-model="form.passcode"
+                    :label="t('passcode.edit_passcode_label')"
+                    :hint="t('passcode.needed_to_save')"
+                    :error="error"
+                />
+                <p
+                    v-else-if="isEditing"
+                    class="text-[0.8125rem] text-muted-foreground"
+                >
+                    {{ t('passcode.setup_required') }}
+                    <Link
+                        :href="passcodeSettings().url"
+                        class="font-medium text-primary underline-offset-4 hover:underline"
+                    >
+                        {{ t('passcode.settings_link') }}
+                    </Link>
+                </p>
+
+                <div class="flex gap-2 pt-1">
+                    <Button
+                        :loading="deleting"
+                        v-if="isEditing"
+                        type="button"
+                        variant="outline"
+                        class="text-destructive hover:text-destructive"
+                        :disabled="
+                            form.processing ||
+                            deleting ||
+                            (hasPasscode && form.passcode.length < needed)
+                        "
+                        @click="confirming = true"
+                    >
+                        <Trash2 aria-hidden="true" />
+                        {{ t('common.delete') }}
+                    </Button>
+                    <Button
+                        :loading="form.processing"
+                        :done="ticked"
+                        type="submit"
+                        class="flex-1"
+                        :disabled="form.processing || deleting"
+                        data-test="save-account"
+                    >
+                        {{
+                            isEditing
+                                ? t('common.save_changes')
+                                : t('accounts.create_account')
+                        }}
+                    </Button>
+                </div>
+            </form>
+        </DialogContent>
+    </Dialog>
+
+    <ConfirmDialog
+        v-model:open="confirming"
+        :title="t('accounts.delete_title')"
+        :message="
+            t('accounts.confirm_delete_with_name', {
+                name: account?.name ?? '',
+            })
+        "
+        @confirm="destroy"
+    />
+</template>

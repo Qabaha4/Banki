@@ -12,12 +12,14 @@ Route::middleware('auth')->group(function () {
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::delete('settings/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::delete('settings/profile', [ProfileController::class, 'destroy'])
+        ->middleware('throttle:6,1,password')
+        ->name('profile.destroy');
 
     Route::get('settings/password', [PasswordController::class, 'edit'])->name('password.edit');
 
     Route::put('settings/password', [PasswordController::class, 'update'])
-        ->middleware('throttle:6,1')
+        ->middleware('throttle:6,1,password')
         ->name('password.update');
 
     Route::get('settings/appearance', function () {
@@ -30,10 +32,12 @@ Route::middleware('auth')->group(function () {
     Route::get('settings/passcode', [PasscodeController::class, 'show'])
         ->name('passcode.show');
     Route::post('settings/passcode', [PasscodeController::class, 'update'])
+        ->middleware('throttle:6,1,password')
         ->name('passcode.update');
     Route::delete('settings/passcode', [PasscodeController::class, 'destroy'])
+        ->middleware('throttle:6,1,password')
         ->name('passcode.destroy');
     Route::post('settings/passcode/dashboard-balance', [PasscodeController::class, 'toggleDashboardBalance'])
-        ->middleware('throttle:5,1')
+        ->middleware('throttle:passcode')
         ->name('passcode.dashboard-balance');
 });

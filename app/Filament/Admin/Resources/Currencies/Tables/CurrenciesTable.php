@@ -2,16 +2,21 @@
 
 namespace App\Filament\Admin\Resources\Currencies\Tables;
 
+use App\Filament\Admin\Resources\Currencies\CurrencyResource;
+use App\Models\Currency;
+use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Actions\ViewAction;
-use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ForceDeleteBulkAction;
-use Filament\Actions\Action;
-use Filament\Tables\Columns\IconColumn;
+use Filament\Actions\RestoreAction;
+use Filament\Actions\RestoreBulkAction;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
@@ -22,155 +27,102 @@ class CurrenciesTable
     {
         return $table
             ->columns([
-                TextColumn::make('code')
-                    ->label('Code')
-                    ->searchable()
-                    ->sortable()
-                    ->weight('bold')
-                    ->copyable()
-                    ->copyMessage('Currency code copied!')
-                    ->badge()
-                    ->color('primary'),
-                
                 TextColumn::make('name')
-                    ->label('Currency Name')
-                    ->searchable()
+                    ->label('Currency')
+                    ->searchable(['name', 'code'])
                     ->sortable()
-                    ->description(fn ($record) => $record->symbol),
-                
-                TextColumn::make('symbol')
-                    ->label('Symbol')
-                    ->searchable()
-                    ->badge()
-                    ->color('gray'),
-                
-                IconColumn::make('is_active')
+                    ->weight('medium')
+                    ->description(fn (Currency $record): string => $record->code),
+
+                TextColumn::make('symbol'),
+
+                TextColumn::make('is_active')
                     ->label('Status')
-                    ->boolean()
-                    ->trueIcon('heroicon-o-check-circle')
-                    ->falseIcon('heroicon-o-x-circle')
-                    ->trueColor('success')
-                    ->falseColor('danger'),
-                
+                    ->badge()
+                    ->color(fn (bool $state): string => $state ? 'success' : 'gray')
+                    ->formatStateUsing(fn (bool $state): string => $state ? 'Active' : 'Inactive'),
+
+                TextColumn::make('accounts_count')
+                    ->label('Accounts')
+                    ->numeric()
+                    ->sortable()
+                    ->alignEnd(),
+
                 TextColumn::make('decimal_places')
                     ->label('Decimals')
                     ->numeric()
                     ->sortable()
-                    ->alignCenter(),
-                
+                    ->alignEnd(),
+
                 TextColumn::make('exchange_rate')
-                    ->label('Exchange Rate')
+                    ->label('Rate to USD')
                     ->numeric(decimalPlaces: 6)
                     ->sortable()
                     ->placeholder('Not set')
-                    ->description('Rate to USD'),
-                
-                TextColumn::make('rate_source')
-                    ->label('Rate Source')
-                    ->placeholder('Manual')
-                    ->badge()
-                    ->color('info'),
-                
-                TextColumn::make('created_at')
-                    ->label('Created')
-                    ->dateTime()
-                    ->sortable()
-                    ->since()
-                    ->toggleable(isToggledHiddenByDefault: true),
-                
-                TextColumn::make('updated_at')
-                    ->label('Updated')
-                    ->dateTime()
-                    ->sortable()
-                    ->since()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->description(fn (Currency $record): ?string => $record->rate_source)
+                    ->alignEnd(),
             ])
             ->filters([
                 TernaryFilter::make('is_active')
                     ->label('Status')
-                    ->placeholder('All currencies')
-                    ->trueLabel('Active only')
-                    ->falseLabel('Inactive only'),
-                
-                SelectFilter::make('decimal_places')
-                    ->label('Decimal Places')
-                    ->options([
-                        0 => '0 decimals',
-                        2 => '2 decimals',
-                        4 => '4 decimals',
-                        6 => '6 decimals',
-                        8 => '8 decimals',
-                    ]),
-                
+                    ->trueLabel('Active')
+                    ->falseLabel('Inactive'),
+
                 TrashedFilter::make()
-                    ->label('Deleted Records'),
+                    ->label('Deleted currencies'),
             ])
             ->recordActions([
-                ViewAction::make()
-                    ->icon('heroicon-m-eye'),
-                EditAction::make()
-                    ->icon('heroicon-m-pencil-square'),
-                Action::make('toggle_status')
-                    ->label(fn ($record) => $record->is_active ? 'Deactivate' : 'Activate')
-                    ->icon(fn ($record) => $record->is_active ? 'heroicon-m-x-circle' : 'heroicon-m-check-circle')
-                    ->color(fn ($record) => $record->is_active ? 'warning' : 'success')
-                    ->requiresConfirmation()
-                    ->modalHeading(fn ($record) => ($record->is_active ? 'Deactivate' : 'Activate') . ' Currency')
-                    ->modalDescription(fn ($record) => 'Are you sure you want to ' . ($record->is_active ? 'deactivate' : 'activate') . ' this currency? This will affect all related accounts and transactions.')
-                    ->modalSubmitActionLabel(fn ($record) => $record->is_active ? 'Deactivate' : 'Activate')
-                    ->action(fn ($record) => $record->update(['is_active' => !$record->is_active]))
-                    ->successNotificationTitle(fn ($record) => 'Currency ' . ($record->is_active ? 'activated' : 'deactivated') . ' successfully'),
-                Action::make('update_exchange_rate')
-                    ->label('Update Rate')
-                    ->icon('heroicon-m-arrow-path')
-                    ->color('info')
-                    ->form([
-                        \Filament\Forms\Components\TextInput::make('exchange_rate_usd')
-                            ->label('Exchange Rate (to USD)')
-                            ->numeric()
-                            ->step(0.000001)
-                            ->minValue(0)
-                            ->required()
-                            ->helperText('Enter the current exchange rate to USD'),
-                        \Filament\Forms\Components\Textarea::make('rate_notes')
-                            ->label('Rate Notes')
-                            ->placeholder('Optional notes about this rate update')
-                            ->maxLength(500),
-                    ])
-                    ->fillForm(fn ($record) => [
-                        'exchange_rate_usd' => $record->exchange_rate_usd,
-                        'rate_notes' => $record->rate_notes,
-                    ])
-                    ->action(function ($record, array $data) {
-                        $record->update([
-                            'exchange_rate_usd' => $data['exchange_rate_usd'],
-                            'rate_notes' => $data['rate_notes'] ?? null,
-                            'rate_source' => 'Manual Update',
-                        ]);
-                    })
-                    ->successNotificationTitle('Exchange rate updated successfully')
-                    ->visible(fn ($record) => $record->code !== 'USD'),
-            ])
-            ->bulkActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make()
+                ActionGroup::make([
+                    EditAction::make(),
+
+                    Action::make('update_exchange_rate')
+                        ->label('Update rate')
+                        ->icon(Heroicon::ArrowPath)
+                        ->modalHeading(fn (Currency $record): string => "Rate of {$record->name}")
+                        ->modalWidth('md')
+                        ->modalSubmitActionLabel('Save')
+                        ->schema([
+                            TextInput::make('exchange_rate')
+                                ->label(fn (Currency $record): string => "1 {$record->code} in USD")
+                                ->numeric()
+                                ->minValue(0.000001)
+                                ->required(),
+                            Textarea::make('notes')
+                                ->maxLength(500),
+                        ])
+                        ->fillForm(fn (Currency $record): array => $record->only(['exchange_rate', 'notes']))
+                        ->action(fn (Currency $record, array $data) => $record->update([...$data, 'rate_source' => 'Manual']))
+                        ->successNotificationTitle('Rate saved')
+                        ->hidden(fn (Currency $record): bool => $record->code === 'USD' || $record->trashed()),
+
+                    Action::make('toggle_status')
+                        ->label(fn (Currency $record): string => $record->is_active ? 'Deactivate' : 'Activate')
+                        ->icon(fn (Currency $record): Heroicon => $record->is_active ? Heroicon::XCircle : Heroicon::CheckCircle)
                         ->requiresConfirmation()
-                        ->modalHeading('Delete selected currencies')
-                        ->modalDescription('Are you sure you want to delete these currencies? This action cannot be undone and may affect related accounts.')
-                        ->modalSubmitActionLabel('Yes, delete them')
-                        ->successNotificationTitle('Currencies deleted successfully'),
-                    RestoreBulkAction::make()
-                        ->successNotificationTitle('Currencies restored successfully'),
-                    ForceDeleteBulkAction::make()
-                        ->requiresConfirmation()
-                        ->modalHeading('Permanently delete selected currencies')
-                        ->modalDescription('Are you sure you want to permanently delete these currencies? This action cannot be undone.')
-                        ->modalSubmitActionLabel('Yes, delete permanently')
-                        ->successNotificationTitle('Currencies permanently deleted'),
+                        ->modalHeading(fn (Currency $record): string => ($record->is_active ? 'Deactivate' : 'Activate')." {$record->name}?")
+                        ->modalDescription(fn (Currency $record): string => $record->is_active
+                            ? 'No new accounts can be opened in it. Accounts that already use it stay as they are.'
+                            : 'New accounts can be opened in it again.')
+                        ->action(fn (Currency $record) => $record->update(['is_active' => ! $record->is_active]))
+                        ->successNotificationTitle('Status changed')
+                        ->hidden(fn (Currency $record): bool => $record->trashed()),
+
+                    DeleteAction::make(),
+                    RestoreAction::make(),
                 ]),
             ])
-            ->defaultSort('code', 'asc')
-            ->striped()
-            ->paginated([10, 25, 50, 100]);
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make()
+                        ->modalDescription('Currencies that accounts use are kept.')
+                        ->authorizeIndividualRecords(fn (Currency $record): bool => CurrencyResource::canDelete($record)),
+                    RestoreBulkAction::make(),
+                    ForceDeleteBulkAction::make()
+                        ->modalDescription('This cannot be undone. Currencies that accounts use are kept.')
+                        ->authorizeIndividualRecords(fn (Currency $record): bool => CurrencyResource::canForceDelete($record)),
+                ]),
+            ])
+            ->defaultSort('name')
+            ->paginated([25, 50, 100]);
     }
 }

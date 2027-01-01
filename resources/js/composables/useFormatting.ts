@@ -1,3 +1,4 @@
+import { formatMoney, WITHHELD, type Direction } from '@/lib/money'
 import { useI18n } from 'vue-i18n'
 import { computed } from 'vue'
 
@@ -11,18 +12,23 @@ interface Currency {
 export function useFormatting() {
   const { locale } = useI18n()
 
-  const currentLocale = computed(() => locale.value === 'ar' ? 'ar-SA-u-nu-latn' : 'en-US')
+  const currentLocale = computed(() => locale.value === 'ar' ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-US')
 
-  function formatCurrency(amount: number, currency: Currency): string {
-    return new Intl.NumberFormat(currentLocale.value, {
-      style: 'currency',
-      currency: currency.code,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(amount)
+  function formatCurrency(
+    amount: number | string | null | undefined,
+    currency: Currency | string,
+    direction: Direction = null,
+  ): string {
+    const code = typeof currency === 'string' ? currency : currency.code
+
+    return formatMoney(amount, code, currentLocale.value, direction)
   }
 
-  function formatAmount(amount: number | string): string {
+  function formatAmount(amount: number | string | null): string {
+    if (amount === null) {
+      return WITHHELD
+    }
+
     return Number(amount).toLocaleString(currentLocale.value, {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
@@ -82,7 +88,21 @@ export function useFormatting() {
     return value.toLocaleString(currentLocale.value)
   }
 
+  /** The currency's name in the reader's language, or as it was entered. */
+  const currencyName = (currency: { code: string; name: string }): string => {
+    try {
+      const name = new Intl.DisplayNames(currentLocale.value, {
+        type: 'currency',
+      }).of(currency.code);
+
+      return name && name !== currency.code ? name : currency.name;
+    } catch {
+      return currency.name;
+    }
+  };
+
   return {
+    currencyName,
     currentLocale,
     formatCurrency,
     formatAmount,

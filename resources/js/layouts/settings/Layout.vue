@@ -1,86 +1,104 @@
 <script setup lang="ts">
-import Heading from '@/components/Heading.vue';
-import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
+import SlidingHighlight from '@/components/SlidingHighlight.vue';
+import { usePageLoading } from '@/composables/usePageLoading';
 import { toUrl, urlIsActive } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
+import { show as showPasscode } from '@/routes/passcode';
 import { edit as editPassword } from '@/routes/password';
 import { edit as editProfile } from '@/routes/profile';
 import { show as showTwoFactor } from '@/routes/two-factor';
-import { show as showPasscode } from '@/routes/passcode';
-import { type NavItem } from '@/types';
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
+import { Key, Lock, Palette, ShieldCheck, User } from '@lucide/vue';
+import { computed, onMounted, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { User, Key, ShieldCheck, Palette, Lock } from 'lucide-vue-next';
 
 const { t } = useI18n();
+const page = usePage();
 
-const sidebarNavItems: NavItem[] = [
-    {
-        title: t('settings.profile'),
-        href: editProfile(),
-        icon: User,
-    },
-    {
-        title: t('settings.password'),
-        href: editPassword(),
-        icon: Key,
-    },
+const items = [
+    { title: t('settings.profile'), href: editProfile(), icon: User },
+    { title: t('settings.password'), href: editPassword(), icon: Key },
     {
         title: t('settings.two_factor'),
         href: showTwoFactor(),
         icon: ShieldCheck,
     },
-    {
-        title: t('settings.passcode'),
-        href: showPasscode(),
-        icon: Lock,
-    },
-    {
-        title: t('settings.appearance'),
-        href: editAppearance(),
-        icon: Palette,
-    },
+    { title: t('settings.passcode'), href: showPasscode(), icon: Lock },
+    { title: t('settings.appearance'), href: editAppearance(), icon: Palette },
 ];
 
-const currentPath = typeof window !== undefined ? window.location.pathname : '';
+// The highlight sets off as soon as a tab is pressed, ahead of the page.
+const next = usePageLoading(0);
+const current = computed(() =>
+    items.findIndex((item) => urlIsActive(item.href, next.value ?? page.url)),
+);
+
+const list = useTemplateRef<HTMLElement>('list');
+
+// On a phone the tabs scroll sideways; bring the current one into view.
+const showCurrent = () =>
+    list.value?.querySelector('[aria-current]')?.scrollIntoView({
+        block: 'nearest',
+        inline: 'center',
+        behavior: 'instant',
+    });
+
+onMounted(() => {
+    showCurrent();
+    // The tabs change width once the typeface has arrived.
+    void document.fonts?.ready.then(showCurrent);
+});
 </script>
 
 <template>
-    <div class="px-4 py-6">
-        <Heading
-            :title="t('settings.title')"
-            :description="t('settings.description')"
-        />
-
-        <div class="flex flex-col lg:flex-row rtl:lg:flex-row lg:gap-12">
-            <aside class="w-full max-w-xl lg:w-48">
-                <nav class="flex flex-col space-y-1 space-x-0">
-                    <Button
-                        v-for="item in sidebarNavItems"
-                        :key="toUrl(item.href)"
-                        variant="ghost"
-                        :class="[
-                            'w-full justify-start',
-                            { 'bg-accent/50': urlIsActive(item.href, currentPath) },
-                        ]"
-                        as-child
+    <div
+        class="page-still mx-auto w-full max-w-5xl px-5 pt-2 md:px-7 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-9"
+    >
+        <nav :aria-label="t('settings.title')" class="max-lg:mb-5">
+            <ul
+                ref="list"
+                class="no-scrollbar relative isolate -mx-5 flex gap-1.5 overflow-x-auto px-5 py-0.5 lg:mx-0 lg:flex-col lg:px-0"
+            >
+                <SlidingHighlight
+                    class="rounded-full bg-secondary lg:rounded-lg"
+                    :current="current"
+                    name="settings"
+                />
+                <li
+                    v-for="(item, index) in items"
+                    :key="toUrl(item.href)"
+                    class="shrink-0"
+                >
+                    <Link
+                        :href="item.href"
+                        class="press flex min-h-9 items-center gap-2.5 rounded-full px-3.5 text-sm font-medium whitespace-nowrap lg:gap-3 lg:rounded-lg lg:px-3 pointer-coarse:min-h-10"
+                        :data-current="current === index"
+                        :class="
+                            current === index
+                                ? 'text-secondary-foreground'
+                                : 'bg-muted text-muted-foreground hover:bg-strong hover:text-foreground lg:bg-transparent lg:hover:bg-muted'
+                        "
+                        :aria-current="
+                            urlIsActive(item.href, page.url)
+                                ? 'page'
+                                : undefined
+                        "
                     >
-                        <Link :href="item.href">
-                            <component :is="item.icon" class="me-2 h-4 w-4" />
-                            {{ item.title }}
-                        </Link>
-                    </Button>
-                </nav>
-            </aside>
+                        <component
+                            :is="item.icon"
+                            class="size-4.5"
+                            aria-hidden="true"
+                        />
+                        {{ item.title }}
+                    </Link>
+                </li>
+            </ul>
+        </nav>
 
-            <Separator class="my-6 lg:hidden" />
-
-            <div class="flex-1 md:max-w-2xl">
-                <section class="max-w-xl space-y-12">
-                    <slot />
-                </section>
-            </div>
+        <div
+            class="page-in min-w-0 space-y-7 *:not-first:border-t *:not-first:border-border *:not-first:pt-7"
+        >
+            <slot />
         </div>
     </div>
 </template>

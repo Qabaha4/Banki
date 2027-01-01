@@ -1,16 +1,31 @@
-import { Landmark, PiggyBank, Wallet, TrendingUp, CreditCard, CircleDollarSign } from 'lucide-vue-next'
+import {
+    CircleDollarSign,
+    CreditCard,
+    Landmark,
+    PiggyBank,
+    TrendingUp,
+    Wallet,
+} from '@lucide/vue';
+import type { Component } from 'vue';
 
-const ACCOUNT_TYPE_STYLES: Record<string, { gradientClass: string; icon: any }> = {
-  checking:   { gradientClass: 'gradient-checking',   icon: Landmark },
-  savings:    { gradientClass: 'gradient-savings',    icon: PiggyBank },
-  cash:       { gradientClass: 'gradient-wallet',     icon: Wallet },
-  investment: { gradientClass: 'gradient-investment', icon: TrendingUp },
-  credit:     { gradientClass: 'gradient-credit',     icon: CreditCard },
-  other:      { gradientClass: 'gradient-brand',      icon: CircleDollarSign },
+interface AccountTypeStyle {
+    icon: Component;
+    /** Its own colour, see app.css. */
+    hue: string;
 }
 
+const ACCOUNT_TYPE_STYLES: Record<string, AccountTypeStyle> = {
+    checking: { icon: Landmark, hue: 'hue-blue' },
+    savings: { icon: PiggyBank, hue: 'hue-green' },
+    cash: { icon: Wallet, hue: 'hue-amber' },
+    investment: { icon: TrendingUp, hue: 'hue-violet' },
+    credit: { icon: CreditCard, hue: 'hue-plum' },
+    other: { icon: CircleDollarSign, hue: 'hue-teal' },
+};
+
 export function useAccountType() {
-  const getAccountTypeStyle = (type: string) =>
-    ACCOUNT_TYPE_STYLES[type?.toLowerCase()] ?? ACCOUNT_TYPE_STYLES.other
-  return { getAccountTypeStyle }
+    const getAccountTypeStyle = (type: string): AccountTypeStyle =>
+        ACCOUNT_TYPE_STYLES[type?.toLowerCase()] ?? ACCOUNT_TYPE_STYLES.other;
+
+    return { getAccountTypeStyle };
 }

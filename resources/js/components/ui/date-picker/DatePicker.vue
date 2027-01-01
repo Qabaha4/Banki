@@ -1,15 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { format } from 'date-fns'
-import { Calendar as CalendarIcon } from 'lucide-vue-next'
+import { computed, ref, useTemplateRef } from 'vue'
+import { Calendar as CalendarIcon } from '@lucide/vue'
 import { cn } from '@/lib/utils'
+import { useFormatting } from '@/composables/useFormatting'
 import { Button } from '@/components/ui/button'
-import { Calendar } from '@/components/ui/calendar'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover'
+import { onDemand } from '@/lib/onDemand'
+
+const CalendarPopover = onDemand(() => import('./CalendarPopover.vue'))
 
 const isIOS = computed(() => {
   if (typeof navigator === 'undefined' || typeof navigator.userAgent !== 'string') return false
@@ -19,6 +16,8 @@ const isIOS = computed(() => {
 
 interface Props {
   modelValue?: string
+  /** What the date is for, read out along with it. */
+  label?: string
   placeholder?: string
   disabled?: boolean
   class?: string
@@ -36,29 +35,16 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<Emits>()
 
 const open = ref(false)
-
-const selectedDate = computed({
-  get: () => props.modelValue ? new Date(props.modelValue) : undefined,
-  set: (value: any) => {
-    if (value) {
-      // Handle both Date objects and DateValue objects from reka-ui
-      const dateToFormat = value instanceof Date ? value : new Date(value.toString())
-      emit('update:modelValue', format(dateToFormat, 'yyyy-MM-dd'))
-      open.value = false
-    }
-  }
-})
+const button = useTemplateRef<InstanceType<typeof Button>>('button')
+const { formatDate } = useFormatting()
 
 const displayValue = computed(() => {
-  return selectedDate.value ? format(selectedDate.value, 'PPP') : props.placeholder
+  return props.modelValue ? formatDate(`${props.modelValue}T12:00:00`) : props.placeholder
 })
 
-function handleDateSelect(date: any) {
-  if (date) {
-    const dateToFormat = date instanceof Date ? date : new Date(date.toString())
-    emit('update:modelValue', format(dateToFormat, 'yyyy-MM-dd'))
-    open.value = false
-  }
+function select(day: string) {
+  emit('update:modelValue', day)
+  open.value = false
 }
 
 const nativeValue = computed({
@@ -71,42 +57,51 @@ const nativeValue = computed({
 
 <template>
   <!-- iOS: native date input -->
-  <div v-if="isIOS" class="relative">
+  <div v-if="isIOS" class="relative min-w-0">
     <input
       v-model="nativeValue"
       type="date"
-      dir="rtl"
       data-slot="input"
+      :aria-label="label"
       :disabled="disabled"
       :class="cn(
-        'file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground flex h-9 w-full min-w-0 rounded-xl border bg-transparent px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm',
-        'appearance-none border-border/50 focus-visible:border-ring/50 focus-visible:ring-ring/20 focus-visible:ring-[3px]',
+        'file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground flex h-9 pointer-coarse:h-10 w-full max-w-full min-w-0 rounded-lg border bg-card px-3 py-1 text-base transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:pointer-fine:text-sm',
+        'appearance-none border-input focus-visible:border-ring focus-visible:ring-ring/20 focus-visible:ring-[3px]',
+        'ps-9.5',
         props.class,
       )"
     />
+    <CalendarIcon class="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2" aria-hidden="true" />
+    <!-- An iPhone leaves an empty date blank. -->
+    <span
+      v-if="!nativeValue"
+      class="pointer-events-none absolute inset-y-0 start-9.5 end-2 flex items-center text-muted-foreground"
+      aria-hidden="true"
+    >
+      <span class="truncate py-1">{{ displayValue }}</span>
+    </span>
   </div>
 
   <!-- Other OS: custom popover picker -->
-  <Popover v-else v-model:open="open">
-    <PopoverTrigger as-child>
-      <Button
-        variant="outline"
-        :class="cn(
-          'w-full justify-start text-left font-normal',
-          !selectedDate && 'text-muted-foreground',
-          props.class
-        )"
-        :disabled="disabled"
-      >
-        <CalendarIcon class="me-2 h-4 w-4" />
-        {{ displayValue }}
-      </Button>
-    </PopoverTrigger>
-    <PopoverContent class="w-auto p-0" align="start">
-      <Calendar
-        @update:model-value="handleDateSelect"
-        initial-focus
-      />
-    </PopoverContent>
-  </Popover>
+  <template v-else>
+    <Button
+      ref="button"
+      type="button"
+      variant="outline"
+      aria-haspopup="dialog"
+      :aria-label="label && `${label}: ${displayValue}`"
+      :aria-expanded="open"
+      :class="cn(
+        'w-full justify-start rounded-lg border border-input bg-card px-3 text-start has-[>svg]:px-3 font-normal hover:bg-muted',
+        !modelValue && 'text-muted-foreground',
+        props.class
+      )"
+      :disabled="disabled"
+      @click="open = !open"
+    >
+      <CalendarIcon aria-hidden="true" />
+      <span class="truncate">{{ displayValue }}</span>
+    </Button>
+    <CalendarPopover v-model:open="open" :anchor="button?.$el" :day="modelValue" @select="select" />
+  </template>
 </template>

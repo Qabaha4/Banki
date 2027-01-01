@@ -1,16 +1,8 @@
 <script setup lang="ts">
-import { Wallet } from 'lucide-vue-next';
+import AppLogoIcon from '@/components/AppLogoIcon.vue';
 </script>
 
 <template>
-    <div
-        class="flex aspect-square size-8 items-center justify-center rounded-md bg-primary"
-    >
-        <Wallet class="w-5 h-5 text-white" />
-    </div>
-    <div class="ms-1 grid flex-1 text-left text-sm">
-        <span class="mb-0.5 truncate leading-tight font-semibold"
-            >M.A.M.</span
-        >
-    </div>
+    <AppLogoIcon />
+    <bdi dir="ltr" class="truncate text-[0.9375rem] font-semibold">M.A.M.</bdi>
 </template>

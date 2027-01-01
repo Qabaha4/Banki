@@ -18,7 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+        $middleware->encryptCookies(except: ['appearance', 'sidebar_state', 'timezone']);
 
         $middleware->web(append: [
             HandleLocale::class,
@@ -30,12 +30,35 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions) {
         $exceptions->render(function (ThrottleRequestsException $e, Request $request) {
-            if ($request->routeIs('passcode.verify') || $request->routeIs('passcode.dashboard-balance')) {
+            if ($request->routeIs('passcode.verify', 'passcode.dashboard-balance', 'accounts.active', 'accounts.update', 'accounts.destroy', 'accounts.toggle-hide-balance', 'activity.restore') && $request->filled('passcode')) {
                 $retryAfter = (int) ($e->getHeaders()['Retry-After'] ?? 60);
 
                 return back()->withErrors([
                     'passcode' => 'too_many_attempts',
                     'passcode_retry_after' => $retryAfter,
+                ]);
+            }
+
+            if ($request->routeIs('two-factor.login.store')) {
+                $seconds = (int) ($e->getHeaders()['Retry-After'] ?? 60);
+                $message = __('auth.throttle', ['seconds' => $seconds, 'minutes' => ceil($seconds / 60)]);
+
+                return back()->withErrors(['code' => $message, 'recovery_code' => $message]);
+            }
+
+            // Said under the field that each of these forms shows errors for.
+            $field = match ($request->route()?->getName()) {
+                'password.confirm.store', 'profile.destroy' => 'password',
+                'passcode.update', 'passcode.destroy' => 'current_password',
+                'register.store', 'password.email', 'password.store' => 'email',
+                default => null,
+            };
+
+            if ($field) {
+                $seconds = (int) ($e->getHeaders()['Retry-After'] ?? 60);
+
+                return back()->withErrors([
+                    $field => __('auth.throttle', ['seconds' => $seconds, 'minutes' => ceil($seconds / 60)]),
                 ]);
             }
 

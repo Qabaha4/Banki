@@ -1,716 +1,518 @@
-<template>
-  <AppLayout :breadcrumbs="breadcrumbs">
-    <div class="px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-      <!-- Print-Only Report Header -->
-      <div class="print-only-report-header">
-        <table class="w-full">
-          <thead>
-            <tr>
-            <td class="w-1/2">
-              <div class="flex items-center gap-3">
-                <img src="/favicon-16x16.svg" width="32" height="32" alt=""/>
-                <div>
-                  <div class="text-lg font-bold text-gray-900">Money Accounts</div>
-                  <div class="text-xs text-gray-500">Financial Report</div>
-                </div>
-              </div>
-            </td>
-            <td class="w-1/2 text-right">
-              <div class="text-sm text-gray-700 font-semibold">{{ account.name }}</div>
-              <!-- <div class="text-xs text-gray-500">{{ user.name }} · {{ user.email }}</div> -->
-              <div class="text-xs text-gray-400">{{ formatDate(startDate) }} – {{ formatDate(endDate) }}</div>
-            </td>
-          </tr>
-          </thead>
-        </table>
-        <div class="h-px bg-gray-300 my-4"></div>
-      </div>
-
-      <!-- Compact Header with Stats -->
-      <Card>
-        <CardContent class="p-4">
-          <div class="flex justify-between items-start mb-3">
-            <div>
-              <h1 class="text-lg font-bold text-foreground">{{ t('report.title') }}</h1>
-              <p class="text-xs text-muted-foreground">{{ account.name }}</p>
-            </div>
-            <div class="text-start">
-              <p class="text-xs text-muted-foreground">{{ formatDate(startDate) }} - {{ formatDate(endDate) }}</p>
-            </div>
-          </div>
-          
-          <!-- Compact Stats in Header -->
-          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
-            <Card>
-              <CardContent class="p-3">
-                <p class="text-muted-foreground text-xs mb-0.5">{{ t('report.opening_balance') }}</p>
-                <p class="font-bold text-foreground">{{ account.currency.symbol }}{{ formatAmount(statistics.opening_balance) }}</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent class="p-3">
-                <p class="text-muted-foreground text-xs mb-0.5">{{ t('report.total_income') }}</p>
-                <p class="font-bold text-success">+{{ account.currency.symbol }}{{ formatAmount(statistics.total_income) }}</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent class="p-3">
-                <p class="text-muted-foreground text-xs mb-0.5">{{ t('report.total_expenses') }}</p>
-                <p class="font-bold text-destructive">-{{ account.currency.symbol }}{{ formatAmount(statistics.total_expense) }}</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent class="p-3">
-                <p class="text-muted-foreground text-xs mb-0.5">{{ t('report.closing_balance') }}</p>
-                <p class="font-bold text-foreground">{{ account.currency.symbol }}{{ formatAmount(statistics.closing_balance) }}</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent class="p-3">
-                <p class="text-muted-foreground text-xs mb-0.5">{{ t('report.net_change') }}</p>
-                <p class="font-bold" :class="statistics.net_change >= 0 ? 'text-success' : 'text-destructive'">
-                  {{ statistics.net_change >= 0 ? '+' : '' }}{{ account.currency.symbol }}{{ formatAmount(statistics.net_change) }}
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-        </CardContent>
-      </Card>
-
-      <!-- Controls -->
-      <Card class="print:hidden">
-        <CardContent class="p-4">
-          <div class="flex flex-wrap items-center gap-2 mb-3">
-            <div class="flex flex-col gap-1.5">
-              <Label for="start_date" class="text-xs text-muted-foreground">{{ t('report.start_date') }}</Label>
-              <DatePicker
-                v-model="localStartDate"
-                :placeholder="t('report.start_date')"
-                class="w-40 h-8 text-xs"
-              />
-            </div>
-            <div class="flex flex-col gap-1.5">
-              <Label for="end_date" class="text-xs text-muted-foreground">{{ t('report.end_date') }}</Label>
-              <DatePicker
-                v-model="localEndDate"
-                :placeholder="t('report.end_date')"
-                class="w-40 h-8 text-xs"
-              />
-            </div>
-            <Button @click="updateReport" variant="outline" size="sm" class="h-8 mt-5">
-              <RefreshCw class="w-3 h-3 me-1" />
-              {{ t('report.update') }}
-            </Button>
-            <Button @click="printReport" size="sm" class="h-8 mt-5">
-              <Printer class="w-3 h-3 me-1" />
-              {{ t('report.print') }}
-            </Button>
-            <Button @click="goBack" variant="ghost" size="sm" class="h-8 mt-5 text-muted-foreground">
-              <ArrowLeft class="w-3 h-3 me-1" />
-              {{ t('report.back') }}
-            </Button>
-          </div>
-
-          <!-- Column Selection -->
-          <Card class="bg-card border-border">
-            <CardContent class="p-3">
-              <p class="text-xs font-semibold text-muted-foreground mb-2">{{ t('report.show_columns') }}:</p>
-              <div class="flex flex-wrap gap-3">
-                <label class="flex items-center gap-1 cursor-pointer">
-                  <input type="checkbox" v-model="visibleColumns.date" class="w-3 h-3 rounded border-border" />
-                  <span class="text-xs text-muted-foreground">{{ t('report.date') }}</span>
-                </label>
-                <label class="flex items-center gap-1 cursor-pointer">
-                  <input type="checkbox" v-model="visibleColumns.type" class="w-3 h-3 rounded border-border" />
-                  <span class="text-xs text-muted-foreground">{{ t('report.type') }}</span>
-                </label>
-                <label class="flex items-center gap-1 cursor-pointer">
-                  <input type="checkbox" v-model="visibleColumns.description" class="w-3 h-3 rounded border-border" />
-                  <span class="text-xs text-muted-foreground">{{ t('report.description') }}</span>
-                </label>
-                <label class="flex items-center gap-1 cursor-pointer">
-                  <input type="checkbox" v-model="visibleColumns.amount" class="w-3 h-3 rounded border-border" />
-                  <span class="text-xs text-muted-foreground">{{ t('report.amount') }}</span>
-                </label>
-                <label class="flex items-center gap-1 cursor-pointer">
-                  <input type="checkbox" v-model="visibleColumns.balance" class="w-3 h-3 rounded border-border" />
-                  <span class="text-xs text-muted-foreground">{{ t('report.balance') }}</span>
-                </label>
-              </div>
-            </CardContent>
-          </Card>
-        </CardContent>
-      </Card>
-
-      <!-- Transaction Details -->
-      <Card class="border-border">
-        <CardHeader class="pb-3">
-          <CardTitle class="text-base font-bold text-foreground">{{ t('report.transaction_details') }}</CardTitle>
-        </CardHeader>
-        <CardContent class="p-0">
-          <div v-if="transactions.length === 0" class="text-center py-8 px-4">
-            <p class="text-sm text-muted-foreground">{{ t('report.no_transactions') }}</p>
-          </div>
-
-          <div v-else class="overflow-x-auto">
-            <table class="w-full border-collapse text-sm">
-              <thead>
-                <tr class="bg-muted/50 border-b-2 border-border">
-                  <th v-if="visibleColumns.date" class="text-start p-2 font-semibold text-foreground text-xs">{{ t('report.date') }}</th>
-                  <th v-if="visibleColumns.type" class="text-start p-2 font-semibold text-foreground text-xs">{{ t('report.type') }}</th>
-                  <th v-if="visibleColumns.description" class="text-start p-2 font-semibold text-foreground text-xs">{{ t('report.description') }}</th>
-                  <th v-if="visibleColumns.amount" class="text-start p-2 font-semibold text-foreground text-xs">{{ t('report.amount') }}</th>
-                  <th v-if="visibleColumns.balance" class="text-start p-2 font-semibold text-foreground text-xs">{{ t('report.balance') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr 
-                  v-for="(transaction, index) in transactions" 
-                  :key="transaction.id"
-                  class="border-b border-border hover:bg-accent/50"
-                >
-                  <td v-if="visibleColumns.date" class="p-2 text-xs text-foreground">
-                    {{ formatDate(transaction.transaction_date) }}
-                  </td>
-                  <td v-if="visibleColumns.type" class="p-2">
-                    <Badge 
-                      variant="outline"
-                      class="text-xs font-semibold bg-secondary/50 text-secondary-foreground"
-                    >
-                      {{ getTransactionTypeLabel(transaction) }}
-                    </Badge>
-                  </td>
-                  <td v-if="visibleColumns.description" class="p-2 text-xs text-foreground">
-                    {{ transaction.description || t('report.no_description') }}
-                    <span v-if="transaction.type === 'transfer'" class="text-muted-foreground text-xs ms-1">
-                      ({{ transaction.is_incoming_transfer ? t('report.from') : t('report.to') }}: {{ transaction.is_incoming_transfer ? transaction.account.name : transaction.transfer_to_account?.name }})
-                    </span>
-                  </td>
-                  <td v-if="visibleColumns.amount" class="p-2 text-start font-semibold text-xs" :class="getAmountColor(transaction)">
-                    {{ getAmountPrefix(transaction) }}{{ account.currency.symbol }}{{ formatAmount(getEffectiveAmount(transaction)) }}
-                  </td>
-                  <td v-if="visibleColumns.balance" class="p-2 text-start text-xs text-foreground">
-                    {{ account.currency.symbol }}{{ formatAmount(calculateRunningBalance(index)) }}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
-
-      <!-- Print-Only Summary -->
-      <div class="print-only-summary">
-        <div class="h-px bg-gray-300 my-3"></div>
-        <div class="flex justify-between text-xs text-gray-600">
-          <div>
-            <span class="font-semibold">{{ t('report.total_transactions') }}:</span> {{ statistics.transaction_count }}
-          </div>
-          <div>
-            <span class="font-semibold">{{ t('report.opening') }}:</span> {{ account.currency.symbol }}{{ formatAmount(statistics.opening_balance) }}
-            <span class="mx-2">|</span>
-            <span class="font-semibold">{{ t('report.closing') }}:</span> {{ account.currency.symbol }}{{ formatAmount(statistics.closing_balance) }}
-          </div>
-          <div>
-            <span class="font-semibold">{{ t('report.net_change') }}:</span>
-            {{ statistics.net_change >= 0 ? '+' : '' }}{{ account.currency.symbol }}{{ formatAmount(statistics.net_change) }}
-          </div>
-        </div>
-      </div>
-
-      <!-- Footer -->
-      <div class="pt-3 border-t border-border text-center text-xs text-muted-foreground">
-        <p>{{ t('report.generated_on') }}: {{ formatDateTime(generatedAt) }}</p>
-      </div>
-    </div>
-  </AppLayout>
-</template>
-
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { router } from '@inertiajs/vue3'
-import { useI18n } from 'vue-i18n'
-import { useFormatting } from '@/composables/useFormatting'
-import AppLayout from '@/layouts/AppLayout.vue'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import DatePicker from '@/components/ui/date-picker/DatePicker.vue'
-import { Printer, ArrowLeft, RefreshCw } from 'lucide-vue-next'
-import { report as reportRoute, show as showAccount } from '@/routes/accounts'
-import type { BreadcrumbItem } from '@/types'
+import AppLogoIcon from '@/components/AppLogoIcon.vue';
+import EmptyState from '@/components/EmptyState.vue';
+import LockedNotice from '@/components/LockedNotice.vue';
+import TransactionList from '@/components/TransactionList.vue';
+import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
+import { Label } from '@/components/ui/label';
+import { useFormatting } from '@/composables/useFormatting';
+import { onDemand } from '@/lib/onDemand';
+import AppLayout from '@/layouts/AppLayout.vue';
+import { transactionFigure, transactionTone } from '@/lib/transactions';
+import { report as reportRoute, show as showAccount } from '@/routes/accounts';
+import type { BreadcrumbItem } from '@/types';
+import type { Account, Transaction } from '@/types/ledger';
+import { router } from '@inertiajs/vue3';
+import { Printer, Receipt } from '@lucide/vue';
+import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 
-const { t, locale } = useI18n()
-const { formatAmount } = useFormatting()
-
-const breadcrumbs: BreadcrumbItem[] = computed(() => [
-  {
-    title: t('app.report'),
-    href: '/report',
-  },
-  {
-    title: props.account.name,
-    href: reportRoute({ account: props.account.id }).url,
-  },
-])
-
-interface Currency {
-  id: number
-  code: string
-  symbol: string
-  name: string
-  is_active: boolean
-  decimal_places: number
-}
-
-interface Transaction {
-  id: string
-  type: 'income' | 'expense' | 'transfer'
-  amount: string
-  description: string
-  transaction_date: string
-  account: Account
-  transfer_to_account?: Account
-  is_incoming_transfer?: boolean
-  exchange_rate?: string | null
-  converted_amount?: string | null
-  category?: string
-}
-
-interface Account {
-  id: string
-  name: string
-  type: string
-  balance: number
-  initial_balance: number
-  is_active: boolean
-  currency: Currency
-  currency_id: number
-  description: string | null
-}
-
-interface Statistics {
-  opening_balance: number
-  closing_balance: number
-  total_income: number
-  total_expense: number
-  transfers_in: number
-  transfers_out: number
-  net_change: number
-  transaction_count: number
-}
-
-interface TransactionsByType {
-  income: number
-  expense: number
-  transfer: number
-}
-
-interface User {
-  name: string
-  email: string
-}
+const TransactionDetailModal = onDemand(
+    () => import('@/components/TransactionDetailModal.vue'),
+    'isOpen',
+);
 
 const props = defineProps<{
-  account: Account
-  transactions: Transaction[]
-  statistics: Statistics
-  transactionsByType: TransactionsByType
-  startDate: string
-  endDate: string
-  generatedAt: string
-  user: User
-}>()
+    account: Account;
+    transactions: Transaction[];
+    statistics: {
+        opening_balance: number | null;
+        closing_balance: number | null;
+        total_income: number;
+        total_expense: number;
+        transfers_in: number;
+        transfers_out: number;
+        net_change: number;
+        transaction_count: number;
+    };
+    startDate: string;
+    endDate: string;
+    generatedAt: string;
+    locked?: boolean;
+}>();
 
-const localStartDate = ref(props.startDate)
-const localEndDate = ref(props.endDate)
+const { t } = useI18n();
+const { formatCurrency, formatDate, formatTime } = useFormatting();
 
-// Column visibility state
-const visibleColumns = ref({
-  date: true,
-  type: true,
-  description: true,
-  amount: true,
-  balance: true
-})
+const breadcrumbs = computed<BreadcrumbItem[]>(() => [
+    {
+        title: props.account.name,
+        href: showAccount(props.account.id).url,
+    },
+    {
+        title: t('report.title'),
+        href: reportRoute(props.account.id).url,
+    },
+]);
 
-const formatDate = (dateString: string) => {
-  const date = new Date(dateString)
-  const day = String(date.getDate()).padStart(2, '0')
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const year = date.getFullYear()
-  
-  return `${day}/${month}/${year}`
-}
+// Read as a plain day, so it does not slip by one west of London.
+const day = (value: string): string => formatDate(`${value}T12:00:00`);
 
-const formatDateTime = (dateString: string) => {
-  const date = new Date(dateString)
-  const day = String(date.getDate()).padStart(2, '0')
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const year = date.getFullYear()
-  
-  let hours = date.getHours()
-  const minutes = String(date.getMinutes()).padStart(2, '0')
-  
-  const isAM = hours < 12
-  const period = locale.value === 'ar' ? (isAM ? 'ص' : 'م') : (isAM ? 'AM' : 'PM')
-  
-  hours = hours % 12
-  hours = hours ? hours : 12
-  const hoursStr = String(hours).padStart(2, '0')
-  
-  return `${day}/${month}/${year} ${hoursStr}:${minutes}${period}`
-}
+const period = computed(() =>
+    t('common.period', { from: day(props.startDate), to: day(props.endDate) }),
+);
 
-const getTransactionTypeLabel = (transaction: Transaction) => {
-  if (transaction.type === 'transfer') {
-    return transaction.is_incoming_transfer ? t('report.transfer_in') : t('report.transfer_out')
-  }
-  return t(`report.${transaction.type}`)
-}
+const startDate = ref(props.startDate);
+const endDate = ref(props.endDate);
+const loading = ref(false);
 
-const getAmountColor = (transaction: Transaction) => {
-  if (transaction.type === 'income') return 'text-success'
-  if (transaction.type === 'expense') return 'text-destructive'
-  if (transaction.type === 'transfer') {
-    return transaction.is_incoming_transfer ? 'text-success' : 'text-muted-foreground'
-  }
-  return 'text-foreground'
-}
+const update = (): void => {
+    router.get(
+        reportRoute(props.account.id).url,
+        { start_date: startDate.value, end_date: endDate.value },
+        {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+            onStart: () => (loading.value = true),
+            onFinish: () => (loading.value = false),
+        },
+    );
+};
 
-const getAmountPrefix = (transaction: Transaction) => {
-  if (transaction.type === 'income') return '+'
-  if (transaction.type === 'expense') return '-'
-  if (transaction.type === 'transfer') {
-    return transaction.is_incoming_transfer ? '+' : '-'
-  }
-  return ''
-}
+const columns = ['date', 'type', 'description', 'amount', 'balance'] as const;
+const visible = ref<string[]>([...columns]);
 
-const getEffectiveAmount = (transaction: Transaction) => {
-  if (transaction.type === 'transfer' && transaction.is_incoming_transfer && transaction.converted_amount) {
-    return Number(transaction.converted_amount)
-  }
-  return Number(transaction.amount)
-}
+const typeLabel = (transaction: Transaction): string =>
+    transaction.type === 'transfer'
+        ? t(
+              transaction.is_incoming_transfer
+                  ? 'report.transfer_in'
+                  : 'report.transfer_out',
+          )
+        : t(`report.${transaction.type}`);
 
-const calculateRunningBalance = (index: number) => {
-  let balance = props.statistics.opening_balance
-  
-  for (let i = 0; i <= index; i++) {
-    const transaction = props.transactions[i]
-    const amount = getEffectiveAmount(transaction)
-    
-    if (transaction.type === 'income') {
-      balance += amount
-    } else if (transaction.type === 'expense') {
-      balance -= amount
-    } else if (transaction.type === 'transfer') {
-      if (transaction.is_incoming_transfer) {
-        balance += amount
-      } else {
-        balance -= amount
-      }
-    }
-  }
-  
-  return balance
-}
+/** Every entry with the balance it left behind. */
+const rows = computed(() => {
+    let balance = props.statistics.opening_balance;
 
-const printReport = () => {
-  window.print()
-}
+    return props.transactions.map((transaction) => {
+        const { amount, direction } = transactionFigure(transaction, true);
 
-const goBack = () => {
-  router.visit(showAccount({ account: props.account.id }).url)
-}
+        if (balance !== null) {
+            balance += direction === 'in' ? Number(amount) : -Number(amount);
+        }
 
-const updateReport = () => {
-  router.visit(`/accounts/${props.account.id}/report`, {
-    data: {
-      start_date: localStartDate.value,
-      end_date: localEndDate.value
-    }
-  })
-}
+        return { transaction, amount, direction, balance };
+    });
+});
+
+// On a phone the latest entries come first, as in the other lists.
+const latestFirst = computed(() => [...props.transactions].reverse());
+
+const figures = computed(() => {
+    const totals = props.statistics;
+
+    return [
+        { label: 'opening_balance', value: totals.opening_balance },
+        {
+            label: 'total_income',
+            value: totals.total_income,
+            direction: 'in' as const,
+            tone: 'text-success',
+        },
+        {
+            label: 'total_expenses',
+            value: totals.total_expense,
+            direction: 'out' as const,
+            tone: 'text-destructive',
+        },
+        ...(totals.transfers_in || totals.transfers_out
+            ? [
+                  {
+                      label: 'transfers_net',
+                      value: totals.transfers_in - totals.transfers_out,
+                      direction:
+                          totals.transfers_in < totals.transfers_out
+                              ? ('out' as const)
+                              : ('in' as const),
+                  },
+              ]
+            : []),
+        { label: 'closing_balance', value: totals.closing_balance },
+        {
+            label: 'net_change',
+            value: totals.net_change,
+            direction:
+                totals.net_change < 0 ? ('out' as const) : ('in' as const),
+            tone: totals.net_change < 0 ? 'text-destructive' : 'text-success',
+        },
+    ];
+});
+
+const selected = ref<Transaction | null>(null);
+const detailOpen = ref(false);
+
+const openTransaction = (transaction: Transaction): void => {
+    selected.value = transaction;
+    detailOpen.value = true;
+};
+
+const print = (): void => window.print();
 </script>
 
+<template>
+    <AppLayout :breadcrumbs="breadcrumbs">
+        <div v-if="locked" class="mx-auto w-full max-w-5xl px-5 pt-2 md:px-7">
+            <LockedNotice />
+        </div>
+
+        <div
+            v-else
+            class="mx-auto w-full max-w-5xl space-y-4 px-5 pt-2 md:px-7 print:max-w-none print:px-0"
+        >
+            <!-- Only on paper: whose report this is. -->
+            <div class="print-only-report-header">
+                <div class="flex items-center justify-between gap-6">
+                    <div class="flex items-center gap-3">
+                        <AppLogoIcon />
+                        <div>
+                            <div class="text-lg font-bold">
+                                {{ t('app.name') }}
+                            </div>
+                            <div class="text-xs text-muted-foreground">
+                                {{ t('report.title') }}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-end">
+                        <div class="text-sm font-semibold">
+                            {{ account.name }}
+                        </div>
+                        <div class="text-xs text-muted-foreground">
+                            {{ period }}
+                        </div>
+                    </div>
+                </div>
+                <div class="my-4 h-px bg-border"></div>
+            </div>
+
+            <form
+                class="grid grid-cols-2 items-end gap-3 max-[349px]:grid-cols-1 sm:flex sm:flex-wrap print:hidden"
+                @submit.prevent="update"
+            >
+                <div class="grid min-w-0 grid-cols-1 gap-1.5 sm:w-44">
+                    <Label>{{ t('report.start_date') }}</Label>
+                    <DatePicker
+                        :label="t('report.start_date')"
+                        v-model="startDate"
+                        :placeholder="t('report.start_date')"
+                    />
+                </div>
+                <div class="grid min-w-0 grid-cols-1 gap-1.5 sm:w-44">
+                    <Label>{{ t('report.end_date') }}</Label>
+                    <DatePicker
+                        :label="t('report.end_date')"
+                        v-model="endDate"
+                        :placeholder="t('report.end_date')"
+                    />
+                </div>
+                <Button
+                    :loading="loading"
+                    type="submit"
+                    variant="outline"
+                    :disabled="loading"
+                >
+                    {{ t('report.update') }}
+                </Button>
+                <Button type="button" @click="print">
+                    <Printer aria-hidden="true" />
+                    {{ t('report.print') }}
+                </Button>
+            </form>
+
+            <dl
+                class="report-figures grid grid-cols-2 gap-x-3 gap-y-4 rounded-tile bg-muted p-3.5 print:gap-px print:overflow-hidden print:rounded-xl print:bg-border print:p-0"
+                :class="
+                    figures.length === 5
+                        ? 'sm:grid-cols-5 print:grid-cols-5'
+                        : 'sm:grid-cols-3 print:grid-cols-3'
+                "
+            >
+                <div
+                    v-for="figure in figures"
+                    :key="figure.label"
+                    class="min-w-0 last:odd:col-span-full sm:last:odd:col-span-1 print:bg-card print:px-3 print:py-2 print:last:odd:col-span-1"
+                >
+                    <dt class="text-xs text-muted-foreground">
+                        {{ t(`report.${figure.label}`) }}
+                    </dt>
+                    <dd
+                        class="stat-value mt-0.5 text-base font-semibold break-words lg:text-base print:text-sm"
+                        :class="figure.tone"
+                    >
+                        <bdi>
+                            {{
+                                formatCurrency(
+                                    figure.value,
+                                    account.currency,
+                                    figure.direction ?? null,
+                                )
+                            }}
+                        </bdi>
+                    </dd>
+                </div>
+            </dl>
+
+            <EmptyState
+                v-if="transactions.length === 0"
+                :icon="Receipt"
+                class="report-empty"
+                :title="t('report.no_transactions')"
+                :description="t('report.no_transactions_hint')"
+            />
+
+            <template v-else>
+                <!-- A table does not fit a phone, so it gets the usual list. -->
+                <TransactionList
+                    class="sm:hidden print:hidden"
+                    :transactions="latestFirst"
+                    :account-id="account.id"
+                    @select="openTransaction"
+                />
+
+                <details class="text-sm print:hidden">
+                    <summary
+                        class="w-fit cursor-pointer py-2.5 font-medium text-muted-foreground transition-colors duration-200 hover:text-foreground"
+                    >
+                        {{ t('report.columns') }}
+                    </summary>
+                    <div class="flex flex-wrap gap-x-5">
+                        <label
+                            v-for="column in columns"
+                            :key="column"
+                            class="flex min-h-10 cursor-pointer items-center gap-2"
+                        >
+                            <input
+                                v-model="visible"
+                                type="checkbox"
+                                :value="column"
+                                class="tick size-4"
+                            />
+                            {{ t(`report.${column}`) }}
+                        </label>
+                    </div>
+                </details>
+
+                <div class="hidden overflow-x-auto sm:block print:block">
+                    <table class="w-full border-collapse text-sm">
+                        <thead>
+                            <tr
+                                class="border-b border-border print:bg-muted/50"
+                            >
+                                <th
+                                    v-for="column in columns.filter((name) =>
+                                        visible.includes(name),
+                                    )"
+                                    :key="column"
+                                    class="px-3 py-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground first:ps-0 last:pe-0 print:first:ps-3 print:last:pe-3"
+                                    :class="
+                                        ['amount', 'balance'].includes(column)
+                                            ? 'text-end'
+                                            : 'text-start'
+                                    "
+                                >
+                                    {{ t(`report.${column}`) }}
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="row in rows"
+                                :key="row.transaction.id"
+                                class="border-b border-border last:border-b-0"
+                            >
+                                <td
+                                    v-if="visible.includes('date')"
+                                    class="px-3 py-2.5 whitespace-nowrap first:ps-0 print:py-2 print:first:ps-3"
+                                >
+                                    {{
+                                        formatDate(
+                                            row.transaction.transaction_date,
+                                        )
+                                    }}
+                                </td>
+                                <td
+                                    v-if="visible.includes('type')"
+                                    class="px-3 py-2.5 whitespace-nowrap text-muted-foreground first:ps-0 print:py-2 print:first:ps-3"
+                                >
+                                    {{ typeLabel(row.transaction) }}
+                                </td>
+                                <td
+                                    v-if="visible.includes('description')"
+                                    class="px-3 py-2.5 break-words first:ps-0 print:py-2 print:first:ps-3"
+                                >
+                                    <bdi>{{
+                                        row.transaction.description ||
+                                        t('report.no_description')
+                                    }}</bdi>
+                                    <span
+                                        v-if="
+                                            row.transaction.type === 'transfer'
+                                        "
+                                        class="block text-xs text-muted-foreground"
+                                    >
+                                        <template
+                                            v-if="
+                                                row.transaction
+                                                    .is_incoming_transfer
+                                            "
+                                        >
+                                            {{ t('report.from') }}
+                                            <bdi>{{
+                                                row.transaction.account.name
+                                            }}</bdi>
+                                        </template>
+                                        <template v-else>
+                                            {{ t('report.to') }}
+                                            <bdi>{{
+                                                row.transaction
+                                                    .transfer_to_account?.name
+                                            }}</bdi>
+                                        </template>
+                                    </span>
+                                </td>
+                                <td
+                                    v-if="visible.includes('amount')"
+                                    class="stat-value px-3 py-2.5 text-end font-medium whitespace-nowrap last:pe-0 print:py-2 print:last:pe-3"
+                                    :class="transactionTone(row.transaction)"
+                                >
+                                    <bdi>{{
+                                        formatCurrency(
+                                            row.amount,
+                                            account.currency,
+                                            row.direction,
+                                        )
+                                    }}</bdi>
+                                </td>
+                                <td
+                                    v-if="visible.includes('balance')"
+                                    class="stat-value px-3 py-2.5 text-end whitespace-nowrap last:pe-0 print:py-2 print:last:pe-3"
+                                >
+                                    <bdi>{{
+                                        formatCurrency(
+                                            row.balance,
+                                            account.currency,
+                                        )
+                                    }}</bdi>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </template>
+
+            <p class="text-center text-xs text-muted-foreground">
+                {{ t('report.total_transactions') }}:
+                {{ statistics.transaction_count }}.
+                {{ t('report.generated_on') }}
+                {{ formatDate(generatedAt) }}, {{ formatTime(generatedAt) }}
+            </p>
+        </div>
+
+        <TransactionDetailModal
+            v-if="!locked"
+            v-model:is-open="detailOpen"
+            :transaction="selected"
+            :account-id="account.id"
+        />
+    </AppLayout>
+</template>
+
 <style>
-/* ── Print-Only Elements ── */
-.print-only-report-header,
-.print-only-summary {
-  display: none;
+.print-only-report-header {
+    display: none;
 }
 
 @media print {
-  /* ── Reset & Hide UI ── */
-  .print\:hidden,
-  nav,
-  [data-slot="sidebar"],
-  [data-slot="sidebar-content"],
-  .app-header,
-  aside,
-  footer,
-  input,
-  [role="dialog"],
-  button:not(.print-only-summary button),
-  select,
-  .lucide-search,
-  [class*="Search"],
-  [data-slot="sidebar-trigger"],
-  .sidebar-trigger,
-  [class*="burger"],
-  [class*="hamburger"],
-  [class*="menu-icon"] {
-    display: none !important;
-  }
+    @page {
+        margin: 1.2cm 0.8cm;
+        size: A4;
 
-  /* ── Hide duplicate visible header info ── */
-  .flex.justify-between.items-start.mb-3 {
-    display: none !important;
-  }
+        @bottom-center {
+            content: counter(page);
+            font-size: 9pt;
+            color: #6b7280;
+        }
+    }
 
-  /* ── Hide app name from top ── */
-  /* .print-only-report-header .flex.items-center.gap-3 > div {
-    display: none !important;
-  } */
+    /* The app around the report. */
+    nav,
+    aside,
+    header,
+    [data-slot='sidebar'],
+    [role='dialog'],
+    [data-toast] {
+        display: none !important;
+    }
 
-  /* ── Make banner SVG bg transparent ── */
-  /* .print-only-report-header svg rect { */
-    /* fill: transparent !important; */
-  /* } */
+    .print-only-report-header {
+        display: block;
+    }
 
-  /* ── Hide generated-on footer in print ── */
-  /* .pt-3.border-t.border-border.text-center { */
-    /* display: none !important; */
-  /* } */
+    /* Ink on white, whichever theme is on screen. */
+    :root,
+    .dark {
+        --background: #fff;
+        --card: #fff;
+        --foreground: #111827;
+        --card-foreground: #111827;
+        --primary: #00684f;
+        --primary-foreground: #fff;
+        --secondary-foreground: #00513d;
+        --muted: #f3f4f6;
+        --muted-foreground: #4b5563;
+        --border: #d1d5db;
+        --income: #0a7a50;
+        --expense: #b3263a;
+        --success: #0a7a50;
+        --destructive: #b3263a;
+        color-scheme: light;
+    }
 
-  /* ── Page Setup ── */
-  @page {
-    margin: 1.2cm 0.8cm;
-    size: A4;
-    @top-center { content: ""; }
-    @bottom-left { content: ""; }
-    @bottom-right { content: ""; }
-    @bottom-center { content: counter(page); font-size: 9pt; color: #6b7280; }
-  }
+    html,
+    body {
+        background: #fff !important;
+        font-size: 10pt;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
 
-  @page :first {
-    margin-top: 1.2cm;
-  }
+    /* Advice for the screen is of no use on paper. */
+    .report-empty p {
+        display: none;
+    }
 
-  /* ── Body Reset ── */
-  body,
-  html,
-  .dark body,
-  .dark [class*="bg-"],
-  [class*="bg-background"],
-  [class*="bg-card"] {
-    print-color-adjust: exact !important;
-    -webkit-print-color-adjust: exact !important;
-    background: white !important;
-    color: #111 !important;
-    font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
-    font-size: 10pt;
-    line-height: 1.5;
-  }
+    .report-figures {
+        border: 1px solid var(--border);
+    }
 
-  .dark .bg-background,
-  .dark .bg-card,
-  .dark .bg-secondary,
-  .dark .bg-muted,
-  .dark [class*="bg-"] {
-    background: white !important;
-  }
+    table {
+        font-size: 9pt;
+    }
 
-  /* ── Show Print Header ── */
-  .print-only-report-header {
-    display: block !important;
-  }
+    /* Repeats the headings on every page and keeps rows whole. */
+    thead {
+        display: table-header-group;
+    }
 
-  .print-only-summary {
-    display: block !important;
-  }
+    tbody tr {
+        break-inside: avoid;
+    }
 
-  /* ── Card / Container Reset ── */
-  .overflow-x-auto {
-    overflow: visible !important;
-  }
-
-  [class*="Card"],
-  [class*="card"] {
-    box-shadow: none !important;
-    background: white !important;
-    border: none !important;
-    border-radius: 0 !important;
-    padding: 0.5rem 0 !important;
-  }
-
-  .max-w-6xl,
-  .max-w-7xl {
-    max-width: 100% !important;
-    padding: 0 !important;
-    margin: 0 !important;
-  }
-
-  .px-4, .sm\:px-6, .lg\:px-8,
-  .px-2, .sm\:px-4, .lg\:px-6 {
-    padding-left: 0 !important;
-    padding-right: 0 !important;
-  }
-
-  .py-6, .py-4, .sm\:py-6 {
-    padding-top: 0 !important;
-    padding-bottom: 0 !important;
-  }
-
-  .space-y-6 > :not([hidden]) ~ :not([hidden]) {
-    margin-top: 0.75rem !important;
-  }
-
-  /* ── Stats Summary Grid ── */
-  .grid-cols-2.sm\:grid-cols-5 {
-    display: grid !important;
-    grid-template-columns: repeat(5, 1fr) !important;
-    gap: 0.5rem !important;
-  }
-
-  .grid-cols-2.sm\:grid-cols-5 > [class*="Card"] {
-    border: 1px solid #e5e7eb !important;
-    border-radius: 4px !important;
-    padding: 0.5rem !important;
-    background: #f9fafb !important;
-  }
-
-  .grid-cols-2.sm\:grid-cols-5 .text-success {
-    color: #059669 !important;
-  }
-
-  .grid-cols-2.sm\:grid-cols-5 .text-destructive {
-    color: #dc2626 !important;
-  }
-
-  /* ── Transaction Table ── */
-  table {
-    width: 100% !important;
-    border-collapse: collapse !important;
-    page-break-inside: auto;
-    font-size: 9pt;
-    border: 1px solid #d1d5db !important;
-    border-radius: 6px !important;
-    overflow: hidden !important;
-  }
-
-  thead {
-    display: table-header-group;
-  }
-
-  thead tr {
-    background: #1e3a5f !important;
-  }
-
-  thead th {
-    color: white !important;
-    font-weight: 600 !important;
-    font-size: 8pt !important;
-    text-transform: uppercase !important;
-    letter-spacing: 0.05em !important;
-    padding: 0.5rem 0.4rem !important;
-    border-bottom: 1px solid #1e3a5f !important;
-    border-right: 1px solid rgba(255,255,255,0.15) !important;
-  }
-
-  thead th:last-child {
-    border-right: none !important;
-  }
-
-  tbody tr {
-    page-break-inside: avoid;
-    page-break-after: auto;
-  }
-
-  tbody tr:nth-child(even) {
-    background: #f3f4f6 !important;
-  }
-
-  tbody td {
-    padding: 0.35rem 0.4rem !important;
-    border-bottom: 1px solid #e5e7eb !important;
-    border-right: 1px solid #e5e7eb !important;
-    color: #1f2937 !important;
-    font-size: 9pt !important;
-  }
-
-  tbody td:last-child {
-    border-right: none !important;
-  }
-
-  tbody tr:last-child td {
-    border-bottom: none !important;
-  }
-
-  /* ── Badge style in print ── */
-  [class*="Badge"],
-  [class*="badge"] {
-    background: #e5e7eb !important;
-    color: #374151 !important;
-    padding: 0.1rem 0.4rem !important;
-    border-radius: 2px !important;
-    font-size: 7pt !important;
-    font-weight: 500 !important;
-    border: none !important;
-  }
-
-  /* ── Color overrides for print ── */
-  .text-success {
-    color: #059669 !important;
-  }
-
-  .text-destructive {
-    color: #dc2626 !important;
-  }
-
-  .text-muted-foreground {
-    color: #6b7280 !important;
-  }
-
-  .text-foreground {
-    color: #111827 !important;
-  }
-
-  .bg-muted\/50 {
-    background: #f3f4f6 !important;
-  }
-
-  /* ── Card Title ── */
-  h3, [class*="CardTitle"] {
-    font-size: 11pt !important;
-    font-weight: 700 !important;
-    color: #111 !important;
-    margin-bottom: 0.5rem !important;
-  }
-
-  /* ── Avoid page breaks inside cards ── */
-  [class*="Card"] {
-    page-break-inside: avoid;
-  }
-
-
-    thead tr {
-    background: transparent !important;
-  }
-
-  thead th {
-    /* color: white !important;
-    font-weight: 600 !important;
-    font-size: 8pt !important;
-    text-transform: uppercase !important;
-    letter-spacing: 0.05em !important;
-    padding: 0.5rem 0.4rem !important; */
-    border-bottom: 0px!important;
-    /* border-right: 1px solid rgba(255,255,255,0.15) !important; */
-  }
+    .overflow-x-auto {
+        overflow: visible !important;
+    }
 }
 </style>

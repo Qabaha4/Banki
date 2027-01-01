@@ -1,17 +1,16 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { format, parse, isValid } from 'date-fns'
-import { Calendar as CalendarIcon, Clock } from 'lucide-vue-next'
+import { computed, ref, useTemplateRef, watch } from 'vue'
+import { Calendar as CalendarIcon, Clock } from '@lucide/vue'
+import { useI18n } from 'vue-i18n'
+import { dayOf, momentOf, timeOf } from '@/lib/dates'
+import { onDemand } from '@/lib/onDemand'
 import { cn } from '@/lib/utils'
+import { useFormatting } from '@/composables/useFormatting'
 import { Button } from '@/components/ui/button'
-import { Calendar } from '@/components/ui/calendar'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover'
+
+const CalendarPopover = onDemand(() => import('@/components/ui/date-picker/CalendarPopover.vue'))
 
 const isIOS = computed(() => {
   if (typeof navigator === 'undefined' || typeof navigator.userAgent !== 'string') return false
@@ -21,6 +20,8 @@ const isIOS = computed(() => {
 
 interface Props {
   modelValue?: string
+  /** What the date is for, read out along with it. */
+  label?: string
   placeholder?: string
   disabled?: boolean
   class?: string
@@ -38,232 +39,126 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<Emits>()
 
 const open = ref(false)
-const timeInputRef = ref<HTMLInputElement>()
+const button = useTemplateRef<InstanceType<typeof Button>>('button')
+const { t } = useI18n()
+const { formatDate } = useFormatting()
 
-/**
- * Parse datetime value from backend
- * The backend sends datetime converted from UTC to app timezone
- */
-const parseDateTime = (value: string) => {
-  if (!value) return { date: undefined, time: '' }
-  
-  try {
-    // Handle ISO string format from backend
-    const date = new Date(value)
-    if (isValid(date)) {
-      return {
-        date,
-        time: format(date, 'HH:mm')
-      }
-    }
-    
-    // Handle datetime-local format (YYYY-MM-DDTHH:mm) as fallback
-    if (value.includes('T') && !value.includes('Z') && !value.includes('+')) {
-      const [datePart, timePart] = value.split('T')
-      const parsedDate = parse(datePart, 'yyyy-MM-dd', new Date())
-      return {
-        date: isValid(parsedDate) ? parsedDate : undefined,
-        time: timePart || '12:00'
-      }
-    }
-  } catch (error) {
-    console.warn('Failed to parse datetime:', value)
-  }
-  
-  return { date: undefined, time: '12:00' }
-}
+// The value travels as an ISO moment; people see it on their own clock.
+const day = ref('')
+const time = ref('')
 
-const { date: initialDate, time: initialTime } = parseDateTime(props.modelValue || '')
+watch(() => props.modelValue, (value) => {
+  const date = value ? new Date(value) : undefined
+  const known = date && !Number.isNaN(date.getTime())
 
-const selectedDate = ref(initialDate)
-const selectedTime = ref(initialTime)
-
-// Watch for external changes to modelValue
-watch(() => props.modelValue, (newValue) => {
-  const { date, time } = parseDateTime(newValue || '')
-  selectedDate.value = date
-  selectedTime.value = time
-})
+  day.value = known ? dayOf(date) : ''
+  time.value = known ? timeOf(date) : '12:00'
+}, { immediate: true })
 
 const displayValue = computed(() => {
-  if (!selectedDate.value) return props.placeholder
-  
-  const dateStr = format(selectedDate.value, 'PPP')
-  const timeStr = selectedTime.value || '12:00'
-  return `${dateStr} at ${timeStr}`
+  const moment = momentOf(day.value, time.value)
+
+  return moment ? `${formatDate(moment.toISOString())}, ${time.value}` : props.placeholder
 })
 
-/**
- * Emit datetime in original format with timezone information
- * The backend will handle timezone conversion from user's timezone to UTC
- */
-const emitDateTime = () => {
-  if (!selectedDate.value) {
-    emit('update:modelValue', '')
-    return
-  }
-  
-  const dateStr = format(selectedDate.value, 'yyyy-MM-dd')
-  const timeStr = selectedTime.value || '12:00'
-  
-  // Create a Date object in user's local timezone
-  const localDateTime = new Date(`${dateStr}T${timeStr}`)
-  
-  // Send as ISO string which includes timezone information
-  const isoString = localDateTime.toISOString()
-  
-  emit('update:modelValue', isoString)
+const send = () => {
+  emit('update:modelValue', momentOf(day.value, time.value)?.toISOString() ?? '')
 }
 
-const handleDateSelect = (date: any) => {
-  if (date) {
-    const dateToSet = date instanceof Date ? date : new Date(date.toString())
-    selectedDate.value = dateToSet
-    emitDateTime()
-  }
+const selectDay = (value: string) => {
+  day.value = value
+  send()
 }
 
-
-
-const handleTimeBlur = () => {
-  // Validate time format and set default if invalid
-  if (!selectedTime.value || !/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(selectedTime.value)) {
-    selectedTime.value = '12:00'
-    emitDateTime()
+// While a time is half typed the field reads empty; the last one stands until then.
+const typedTime = computed({
+  get: () => time.value,
+  set: (value: string) => {
+    if (value) {
+      time.value = value
+      send()
+    }
   }
-}
-
-const isValidDateTime = computed(() => {
-  return selectedDate.value && selectedTime.value && /^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(selectedTime.value)
 })
 
 const setCurrentDateTime = () => {
   const now = new Date()
-  selectedDate.value = now
-  selectedTime.value = format(now, 'HH:mm')
-  emitDateTime()
-  open.value = false
-}
-
-const setCurrentTime = () => {
-  const now = new Date()
-  selectedTime.value = format(now, 'HH:mm')
-  emitDateTime()
-}
-
-const clearDateTime = () => {
-  selectedDate.value = undefined
-  selectedTime.value = '12:00'
-  emit('update:modelValue', '')
+  day.value = dayOf(now)
+  time.value = timeOf(now)
+  send()
   open.value = false
 }
 
 const nativeValue = computed({
-  get: () => {
-    if (!selectedDate.value) return ''
-    const dateStr = format(selectedDate.value, 'yyyy-MM-dd')
-    const timeStr = selectedTime.value || '12:00'
-    return `${dateStr}T${timeStr}`
-  },
-  set: (val: string) => {
-    if (!val) {
-      selectedDate.value = undefined
-      selectedTime.value = '12:00'
-      emit('update:modelValue', '')
-      return
-    }
-    const [datePart, timePart] = val.split('T')
-    const parsed = parse(datePart, 'yyyy-MM-dd', new Date())
-    if (isValid(parsed)) {
-      selectedDate.value = parsed
-      selectedTime.value = timePart || '12:00'
-      const localDateTime = new Date(`${datePart}T${timePart || '12:00'}`)
-      emit('update:modelValue', localDateTime.toISOString())
-    }
+  get: () => day.value ? `${day.value}T${time.value}` : '',
+  set: (value: string) => {
+    [day.value = '', time.value = '12:00'] = value ? value.split('T') : []
+    send()
   }
 })
 </script>
 
 <template>
   <!-- iOS: native datetime-local input -->
-  <div v-if="isIOS" class="relative">
+  <div v-if="isIOS" class="relative min-w-0">
     <input
       v-model="nativeValue"
       type="datetime-local"
-      dir="rtl"
       data-slot="input"
+      :aria-label="label"
       :disabled="disabled"
       :class="cn(
-        'file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground flex h-9 w-full min-w-0 rounded-xl border bg-transparent px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm',
-        'appearance-none border-border/50 focus-visible:border-ring/50 focus-visible:ring-ring/20 focus-visible:ring-[3px]',
+        'file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground flex h-9 pointer-coarse:h-10 w-full min-w-0 rounded-lg border bg-card px-3 py-1 text-base transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:pointer-fine:text-sm',
+        'appearance-none border-input focus-visible:border-ring focus-visible:ring-ring/20 focus-visible:ring-[3px]',
         props.class,
       )"
     />
   </div>
 
   <!-- Other OS: custom popover picker -->
-  <Popover v-else v-model:open="open">
-    <PopoverTrigger as-child>
-      <Button
-        variant="outline"
-        :class="cn(
-          'w-full justify-start text-left font-normal',
-          !selectedDate && 'text-muted-foreground',
-          props.class
-        )"
-        :disabled="disabled"
-      >
-        <CalendarIcon class="mr-2 h-4 w-4" />
-        {{ displayValue }}
-      </Button>
-    </PopoverTrigger>
-    <PopoverContent class="w-auto p-0" align="start">
-      <div class="p-3 space-y-3">
-        <!-- Calendar -->
-        <Calendar
-          @update:model-value="handleDateSelect"
-          initial-focus
-        />
-        
-        <!-- Time Selection -->
-        <div class="space-y-2 border-t pt-3">
-          <Label class="text-sm font-medium flex items-center gap-2">
-            <Clock class="h-4 w-4" />
-            Time
-          </Label>
-          
-          <!-- Time Input -->
-          <div class="flex items-center gap-2">
-            <Input
-              ref="timeInputRef"
-              type="time"
-              v-model="selectedTime"
-              @blur="handleTimeBlur"
-              @input="emitDateTime"
-              class="flex-1"
-              placeholder="12:00"
-            />
-            <Button
-              variant="outline"
-              size="sm"
-              @click="setCurrentTime"
-              class="px-3"
-              type="button"
-            >
-              Now
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              @click="setCurrentDateTime"
-              class="px-3"
-              type="button"
-            >
-              Today
-            </Button>
-          </div>
+  <template v-else>
+    <Button
+      ref="button"
+      type="button"
+      variant="outline"
+      aria-haspopup="dialog"
+      :aria-label="label && `${label}: ${displayValue}`"
+      :aria-expanded="open"
+      :class="cn(
+        'w-full justify-start rounded-lg border border-input bg-card px-4 text-start font-normal hover:bg-muted',
+        !day && 'text-muted-foreground',
+        props.class
+      )"
+      :disabled="disabled"
+      @click="open = !open"
+    >
+      <CalendarIcon aria-hidden="true" />
+      <span class="truncate">{{ displayValue }}</span>
+    </Button>
+    <CalendarPopover v-model:open="open" :anchor="button?.$el" :day="day" @select="selectDay">
+      <div class="space-y-2 border-t p-3">
+        <Label class="text-sm font-medium flex items-center gap-2">
+          <Clock class="h-4 w-4" />
+          {{ t('common.time') }}
+        </Label>
+        <div class="flex items-center gap-2">
+          <Input
+            v-model="typedTime"
+            type="time"
+            class="flex-1"
+            :aria-label="t('common.time')"
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            class="px-3"
+            type="button"
+            @click="setCurrentDateTime"
+          >
+            {{ t('common.now') }}
+          </Button>
         </div>
       </div>
-    </PopoverContent>
-  </Popover>
+    </CalendarPopover>
+  </template>
 </template>

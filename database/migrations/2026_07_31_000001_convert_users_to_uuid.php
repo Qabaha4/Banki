@@ -132,6 +132,15 @@ return new class extends Migration
             });
         }
 
+        PkSwapHelper::letLogsPointAtText();
+
+        foreach (['activities' => ['subject_type', 'subject_id'], 'audit_logs' => ['model_type', 'model_id']] as $log => [$type, $id]) {
+            DB::table($log)
+                ->join('users', "{$log}.{$id}", '=', 'users.id')
+                ->where("{$log}.{$type}", 'App\Models\User')
+                ->update(["{$log}.{$id}" => DB::raw('users.uuid')]);
+        }
+
         if ($driver === 'sqlite') {
             $this->swapPkSqliteForUsers();
         } elseif ($driver === 'mysql') {

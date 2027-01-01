@@ -1,5 +1,6 @@
 <?php
 
+use App\Helpers\PkSwapHelper;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -13,7 +14,7 @@ return new class extends Migration
     {
         Schema::create('audit_logs', function (Blueprint $table) {
             $table->id();
-            $table->foreignUuid('user_id')->constrained()->onDelete('cascade');
+            PkSwapHelper::foreignUser($table);
             $table->string('action'); // create, update, delete, restore, etc.
             $table->string('model_type'); // User, Currency, etc.
             $table->string('model_id');
@@ -23,7 +24,7 @@ return new class extends Migration
             $table->string('user_agent')->nullable();
             $table->text('description')->nullable(); // Human readable description
             $table->timestamps();
-            
+
             $table->index(['model_type', 'model_id']);
             $table->index(['user_id', 'created_at']);
             $table->index('action');

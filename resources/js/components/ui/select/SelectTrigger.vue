@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { cn } from '@/lib/utils'
-import { ChevronDown } from 'lucide-vue-next'
+import { ChevronDown } from '@lucide/vue'
 import { SelectTrigger, type SelectTriggerProps, useForwardProps } from 'reka-ui'
 import { computed, type HTMLAttributes } from 'vue'
 
@@ -18,7 +18,7 @@ const forwardedProps = useForwardProps(delegatedProps)
   <SelectTrigger
     v-bind="forwardedProps"
     :class="cn(
-      'border-border/50 bg-background ring-offset-background placeholder:text-muted-foreground focus:ring-ring/20 flex h-10 w-full items-center justify-between rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1',
+      'border-input bg-card placeholder:text-muted-foreground focus:border-ring focus:ring-ring/20 flex h-9 pointer-coarse:h-10 w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-[0.9375rem] md:text-sm transition-[border-color,box-shadow] focus:outline-none focus:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1 [&>span]:py-1 [&>span]:text-start aria-invalid:border-destructive aria-invalid:focus:ring-destructive/20',
       props.class,
     )"
   >

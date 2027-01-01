@@ -1,12 +1,13 @@
 <?php
 
-use App\Models\User;
 use App\Models\Account;
 use App\Models\Currency;
+use App\Models\User;
 use App\Services\PasscodeService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 
-uses(\Illuminate\Foundation\Testing\RefreshDatabase::class);
+uses(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->user = User::factory()->create();
@@ -98,9 +99,8 @@ test('hidden balance is revealed after balance_reveal flag', function () {
     // A subsequent request without the flag should hide the balance again
     $response2 = $this->get(route('dashboard'));
     $response2->assertStatus(200);
-    $response2->assertInertia(fn ($page) =>
-        $page->component('Dashboard')
-            ->where('totalBalance', null)
+    $response2->assertInertia(fn ($page) => $page->component('Dashboard')
+        ->where('balances', null)
     );
 });
 
@@ -156,7 +156,7 @@ test('dashboard balance is masked when hide_dashboard_balance is on', function (
 
     $response = $this->get(route('dashboard'));
     $response->assertStatus(200);
-    $response->assertInertia(fn ($page) => $page->component('Dashboard')->where('totalBalance', null));
+    $response->assertInertia(fn ($page) => $page->component('Dashboard')->where('balances', null));
 });
 
 test('dashboard balance is visible when balance_reveal flag is set', function () {
@@ -172,13 +172,12 @@ test('dashboard balance is visible when balance_reveal flag is set', function ()
 
     $response = $this->get(route('dashboard'));
     $response->assertStatus(200);
-    $response->assertInertia(fn ($page) =>
-        $page->component('Dashboard')
-            ->whereNot('totalBalance', null)
+    $response->assertInertia(fn ($page) => $page->component('Dashboard')
+        ->where('balances.totals.0.total', 500)
     );
 });
 
-test('toggle hide balance toggles without passcode', function () {
+test('toggle hide balance needs no passcode when none is set', function () {
     $this->actingAs($this->user);
 
     $account = Account::factory()->create([

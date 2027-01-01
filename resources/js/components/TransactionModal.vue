@@ -1,503 +1,570 @@
-<template>
-  <Dialog :open="isOpen" @update:open="handleOpenChange">
-    <DialogContent class="sm:max-w-md">
-      <DialogHeader>
-        <DialogTitle>
-          {{ isEditing ? t('transactions.edit_transaction') : t('transactions.add_transaction') }}
-        </DialogTitle>
-        <DialogDescription>
-          {{ isEditing ? t('transactions.edit_description') : t('transactions.create_description') }}
-        </DialogDescription>
-      </DialogHeader>
-
-      <form @submit.prevent="submit" class="space-y-4">
-        <div class="grid gap-4">
-          <!-- Account (only show when account change is allowed and not editing) -->
-          <div v-if="allowAccountChange && !isEditing" class="space-y-2">
-            <Label for="account_id">{{ t('transactions.account') }}</Label>
-            <Select v-model="form.account_id" required>
-              <SelectTrigger :class="{ 'border-red-500': form.errors.account_id }">
-                <SelectValue :placeholder="t('accounts.select_account')" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem 
-                  v-for="account in accounts" 
-                  :key="account.id" 
-                  :value="account.id.toString()"
-                >
-                  {{ account.name }} ({{ account.currency?.symbol || '' }})
-                </SelectItem>
-              </SelectContent>
-            </Select>
-            <p v-if="form.errors.account_id" class="text-sm text-red-600">{{ form.errors.account_id }}</p>
-          </div>
-
-          <!-- Transaction Type -->
-          <div class="space-y-2">
-            <Label>{{ t('transactions.type') }}</Label>
-            <div class="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                @click="form.type = 'income'"
-                class="relative flex flex-col items-center gap-1.5 rounded-xl border-2 p-3 transition-all duration-200"
-                :class="form.type === 'income'
-                  ? 'border-[var(--income)] bg-[var(--income)]/10 shadow-sm'
-                  : 'border-border bg-card hover:border-muted-foreground/30 hover:bg-accent/50'"
-              >
-                <ArrowUpRight class="w-5 h-5" :class="form.type === 'income' ? 'text-[var(--income)]' : 'text-muted-foreground'" />
-                <span class="text-xs font-medium" :class="form.type === 'income' ? 'text-[var(--income)]' : 'text-muted-foreground'">
-                  {{ t('transactions.income') }}
-                </span>
-              </button>
-              <button
-                type="button"
-                @click="form.type = 'expense'"
-                class="relative flex flex-col items-center gap-1.5 rounded-xl border-2 p-3 transition-all duration-200"
-                :class="form.type === 'expense'
-                  ? 'border-[var(--expense)] bg-[var(--expense)]/10 shadow-sm'
-                  : 'border-border bg-card hover:border-muted-foreground/30 hover:bg-accent/50'"
-              >
-                <ArrowDownLeft class="w-5 h-5" :class="form.type === 'expense' ? 'text-[var(--expense)]' : 'text-muted-foreground'" />
-                <span class="text-xs font-medium" :class="form.type === 'expense' ? 'text-[var(--expense)]' : 'text-muted-foreground'">
-                  {{ t('transactions.expense') }}
-                </span>
-              </button>
-              <button
-                type="button"
-                @click="form.type = 'transfer'"
-                class="relative flex flex-col items-center gap-1.5 rounded-xl border-2 p-3 transition-all duration-200"
-                :class="form.type === 'transfer'
-                  ? 'border-[var(--transfer)] bg-[var(--transfer)]/10 shadow-sm'
-                  : 'border-border bg-card hover:border-muted-foreground/30 hover:bg-accent/50'"
-              >
-                <ArrowRightLeft class="w-5 h-5" :class="form.type === 'transfer' ? 'text-[var(--transfer)]' : 'text-muted-foreground'" />
-                <span class="text-xs font-medium" :class="form.type === 'transfer' ? 'text-[var(--transfer)]' : 'text-muted-foreground'">
-                  {{ t('transactions.transfer') }}
-                </span>
-              </button>
-            </div>
-            <p v-if="form.errors.type" class="text-sm text-red-600">{{ form.errors.type }}</p>
-          </div>
-
-          <!-- Transfer To Account (only for transfers) -->
-          <div v-if="form.type === 'transfer'" class="space-y-2">
-            <Label for="transfer_to_account_id">{{ t('transactions.transfer_to_account') }}</Label>
-            <Select :key="`transfer-${transaction?.id || 'new'}`" v-model="form.transfer_to_account_id" required>
-              <SelectTrigger :class="{ 'border-red-500': form.errors.transfer_to_account_id }">
-                <SelectValue :placeholder="t('transactions.select_destination_account')" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem 
-                  v-for="account in availableTransferAccounts" 
-                  :key="account.id" 
-                  :value="account.id.toString()"
-                >
-                  {{ account.name }} ({{ account.currency?.symbol || '' }})
-                </SelectItem>
-              </SelectContent>
-            </Select>
-            <p v-if="form.errors.transfer_to_account_id" class="text-sm text-red-600">{{ form.errors.transfer_to_account_id }}</p>
-          </div>
-
-          <!-- Currency Conversion (only for cross-currency transfers) -->
-          <div v-if="isCrossCurrencyTransfer" class="space-y-4 p-4 bg-secondary/50 rounded-lg border border-border/50">
-            <div class="flex items-center gap-2">
-              <div class="w-2 h-2 bg-ring rounded-full"></div>
-              <span class="text-sm font-semibold text-foreground">Currency Conversion</span>
-            </div>
-            
-            <div class="grid gap-4">
-              <!-- Exchange Rate -->
-              <div class="space-y-2">
-                <Label for="exchange_rate">Exchange Rate</Label>
-                <div class="flex items-center gap-2">
-                  <span class="text-sm text-muted-foreground">
-                    {{ sourceCurrency?.symbol || '' }} 1 = {{ destinationCurrency?.symbol || '' }}
-                  </span>
-                  <Input
-                    id="exchange_rate"
-                    v-model="form.exchange_rate"
-                    type="number"
-                    step="0.000001"
-                    min="0.000001"
-                    placeholder="1.000000"
-                    class="flex-1"
-                    :class="{ 'border-red-500': form.errors.exchange_rate }"
-                  />
-                </div>
-                <p v-if="form.errors.exchange_rate" class="text-sm text-red-600">{{ form.errors.exchange_rate }}</p>
-              </div>
-
-              <!-- Converted Amount -->
-              <div class="space-y-2">
-                <Label for="converted_amount">Converted Amount</Label>
-                <div class="flex items-center gap-2">
-                  <span class="text-sm text-muted-foreground">{{ destinationCurrency?.symbol || '' }}</span>
-                  <Input
-                    id="converted_amount"
-                    v-model="form.converted_amount"
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    placeholder="0.00"
-                    class="flex-1"
-                    :class="{ 'border-red-500': form.errors.converted_amount }"
-                  />
-                </div>
-                <p v-if="form.errors.converted_amount" class="text-sm text-red-600">{{ form.errors.converted_amount }}</p>
-                <p class="text-xs text-muted-foreground">
-                  Amount that will be added to the destination account
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <!-- Amount -->
-          <div class="space-y-2">
-            <Label for="amount">{{ t('transactions.amount') }}</Label>
-            <Input
-              id="amount"
-              v-model="form.amount"
-              type="number"
-              inputmode="decimal"
-              step="0.01"
-              min="0.01"
-              placeholder="0.00"
-              required
-              :class="{ 'border-red-500': form.errors.amount }"
-            />
-            <p v-if="form.errors.amount" class="text-sm text-red-600">{{ form.errors.amount }}</p>
-          </div>
-
-          <!-- Description -->
-          <div class="space-y-2">
-            <Label for="description">{{ t('transactions.description') }} <span class="text-muted-foreground">({{ t('common.optional') }})</span></Label>
-            <Input
-              id="description"
-              v-model="form.description"
-              type="text"
-              :placeholder="t('transactions.description_placeholder')"
-              :class="{ 'border-red-500': form.errors.description }"
-            />
-            <p v-if="form.errors.description" class="text-sm text-red-600">{{ form.errors.description }}</p>
-          </div>
-
-          <!-- Transaction Date -->
-          <div class="space-y-2">
-            <Label for="transaction_date">{{ t('transactions.date') }}</Label>
-            <DateTimePicker
-              v-model="form.transaction_date"
-              :placeholder="t('transactions.select_date_time')"
-              :class="form.errors.transaction_date ? 'border-red-500' : ''"
-            />
-            <p v-if="form.errors.transaction_date" class="text-sm text-red-600">{{ form.errors.transaction_date }}</p>
-          </div>
-        </div>
-
-        <!-- Form Actions -->
-        <div class="flex items-center justify-between pt-4 w-full">
-          <div>
-            <Button 
-              v-if="isEditing" 
-              variant="destructive" 
-              type="button" 
-              @click="handleDelete"
-              :disabled="form.processing || isDeleting"
-              class="disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <LoadingSpinner v-if="isDeleting" class="w-4 h-4" />
-              <Trash2 v-else class="w-4 h-4" />
-              {{ isDeleting ? t('transactions.deleting') : t('common.delete') }}
-            </Button>
-            <span v-else></span>
-          </div>
-          <div class="flex justify-end">
-            <Button 
-              type="submit" 
-              :disabled="form.processing || isDeleting"
-              class="disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <LoadingSpinner v-if="form.processing" class="w-4 h-4" />
-              <Save v-else-if="isEditing" class="w-4 h-4" />
-              <Plus v-else class="w-4 h-4" />
-              {{ form.processing 
-                ? (isEditing ? t('transactions.updating') : t('transactions.creating'))
-                : (isEditing ? t('transactions.update_transaction') : t('transactions.create_transaction')) }}
-            </Button>
-          </div>
-        </div>
-      </form>
-    </DialogContent>
-    <ConfirmDialog
-      :open="showDeleteConfirm"
-      :message="t('common.confirm_delete', { name: props.transaction?.description || 'this transaction' })"
-      @update:open="showDeleteConfirm = $event"
-      @confirm="handleDeleteConfirmed"
-      @cancel="showDeleteConfirm = false"
-    />
-  </Dialog>
-</template>
-
 <script setup lang="ts">
-import { computed, watch, ref, nextTick } from 'vue'
-import { useForm, router } from '@inertiajs/vue3'
-import { useI18n } from 'vue-i18n'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import DeleteTransactionDialog from '@/components/DeleteTransactionDialog.vue';
+import Fold from '@/components/Fold.vue';
+import SlidingHighlight from '@/components/SlidingHighlight.vue';
+import FormField from '@/components/FormField.vue';
+import { Button } from '@/components/ui/button';
+import DateTimePicker from '@/components/ui/date-time-picker/DateTimePicker.vue';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Trash2, Save, Plus, ArrowUpRight, ArrowDownLeft, ArrowRightLeft } from 'lucide-vue-next'
-import transactionRoutes from '@/routes/transactions'
-import LoadingSpinner from '@/components/LoadingSpinner.vue'
-import DateTimePicker from '@/components/ui/date-time-picker/DateTimePicker.vue'
-import ConfirmDialog from '@/components/ConfirmDialog.vue'
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import { useDeleteTransaction } from '@/composables/useDeleteTransaction';
+import { useTick } from '@/composables/useTick';
+import type { AccountChoice } from '@/composables/useQuickAdd';
+import { focusFirstError, focusOnOpen } from '@/lib/focus';
+import { currencyDecimals } from '@/lib/money';
+import transactionRoutes from '@/routes/transactions';
+import type { Transaction } from '@/types/ledger';
+import { useForm } from '@inertiajs/vue3';
+import {
+    ArrowDownLeft,
+    ArrowRightLeft,
+    ArrowUpRight,
+    Trash2,
+} from '@lucide/vue';
+import { computed, nextTick, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 
-const { t } = useI18n()
+const props = withDefaults(
+    defineProps<{
+        accounts: AccountChoice[];
+        /** The entry to change; a new one is added without it. */
+        transaction?: Transaction | null;
+        defaultAccountId?: string;
+        allowAccountChange?: boolean;
+        /** What a new entry starts as. */
+        defaultType?: string;
+        defaultAmount?: number;
+    }>(),
+    {
+        transaction: null,
+        defaultAccountId: undefined,
+        allowAccountChange: true,
+        defaultType: 'expense',
+        defaultAmount: undefined,
+    },
+);
 
-interface Currency {
-  id: number
-  code: string
-  symbol: string
-  name: string
-}
+const emit = defineEmits<{ success: [] }>();
 
-interface Account {
-  id: string
-  name: string
-  currency: Currency
-}
+const isOpen = defineModel<boolean>('isOpen', { required: true });
 
-interface Transaction {
-  id: string
-  type: string
-  amount: string
-  description: string | null
-  transaction_date: string
-  account: Account
-  transfer_to_account?: Account | null
-  exchange_rate?: string | null
-  converted_amount?: string | null
-  exchange_rate_source?: string | null
-}
+const { t } = useI18n();
 
-interface Props {
-  isOpen: boolean
-  accounts: Account[]
-  transaction?: Transaction | null
-  defaultAccountId?: string
-  allowAccountChange?: boolean
-}
+type Figure = string | number;
 
-const props = withDefaults(defineProps<Props>(), {
-  allowAccountChange: true
-})
+const blank = () => ({
+    account_id: props.defaultAccountId ?? '',
+    type: props.defaultType,
+    amount: (props.defaultAmount ?? '') as Figure,
+    description: '',
+    transaction_date: new Date().toISOString(),
+    transfer_to_account_id: '',
+    exchange_rate: '' as Figure,
+    converted_amount: '' as Figure,
+    exchange_rate_source: 'manual',
+});
 
-const emit = defineEmits<{
-  'update:isOpen': [value: boolean]
-  'success': []
-}>()
+const form = useForm(blank());
 
-const isEditing = computed(() => !!props.transaction)
-const isDeleting = ref(false)
-const showDeleteConfirm = ref(false)
+// The moment filled in for a new entry, to tell it from one that was chosen.
+const filledIn = ref('');
+const isEditing = computed(() => props.transaction !== null);
 
-// Helper function to format datetime for datetime-local input
-const formatDateTimeLocal = (date: Date | string): string => {
-  const d = new Date(date)
-  const year = d.getFullYear()
-  const month = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  const hours = String(d.getHours()).padStart(2, '0')
-  const minutes = String(d.getMinutes()).padStart(2, '0')
-  return `${year}-${month}-${day}T${hours}:${minutes}`
-}
+/** "20.2500" as stored becomes "20.25". */
+const plain = (value: string | null | undefined): Figure =>
+    value ? Number(value) : '';
 
-// Helper function to format datetime for backend submission
-const formatDateTimeForSubmission = (dateTimeLocal: string): string => {
-  // Convert datetime-local format to ISO string without timezone
-  const date = new Date(dateTimeLocal)
-  return date.toISOString().slice(0, 19).replace('T', ' ')
-}
+watch(
+    [isOpen, () => props.transaction],
+    () => {
+        if (!isOpen.value) {
+            return;
+        }
 
-const form = useForm({
-  account_id: '',
-  type: 'expense',
-  amount: '',
-  description: '',
-  transaction_date: formatDateTimeLocal(new Date()),
-  transfer_to_account_id: '',
-  exchange_rate: '',
-  converted_amount: '',
-  exchange_rate_source: 'manual',
-})
+        const entry = props.transaction;
 
-const availableTransferAccounts = computed(() => {
-  if (!form.account_id) {
-    return props.accounts
-  }
-  return props.accounts.filter(account => account.id.toString() !== form.account_id)
-})
+        form.clearErrors();
+        Object.assign(
+            form,
+            entry
+                ? {
+                      account_id: entry.account.id,
+                      type: entry.type,
+                      amount: plain(entry.amount),
+                      description: entry.description ?? '',
+                      transaction_date: entry.transaction_date,
+                      transfer_to_account_id:
+                          entry.transfer_to_account?.id ?? '',
+                      exchange_rate: plain(entry.exchange_rate),
+                      converted_amount: plain(entry.converted_amount),
+                      exchange_rate_source:
+                          entry.exchange_rate_source ?? 'manual',
+                  }
+                : blank(),
+        );
+        filledIn.value = form.transaction_date;
+    },
+    { immediate: true },
+);
 
-// Currency conversion computed properties
-const sourceAccount = computed(() => {
-  return props.accounts.find(account => account.id.toString() === form.account_id)
-})
+const types = [
+    { value: 'expense', icon: ArrowUpRight, tone: 'text-[var(--expense)]' },
+    { value: 'income', icon: ArrowDownLeft, tone: 'text-[var(--income)]' },
+    { value: 'transfer', icon: ArrowRightLeft, tone: 'text-primary' },
+];
 
-const destinationAccount = computed(() => {
-  return props.accounts.find(account => account.id.toString() === form.transfer_to_account_id)
-})
+const chooseType = (type: string): void => {
+    form.type = type;
 
-const sourceCurrency = computed(() => {
-  return sourceAccount.value?.currency
-})
-
-const destinationCurrency = computed(() => {
-  return destinationAccount.value?.currency
-})
-
-const isCrossCurrencyTransfer = computed(() => {
-  return form.type === 'transfer' && 
-         sourceCurrency.value && 
-         destinationCurrency.value && 
-         sourceCurrency.value.id !== destinationCurrency.value.id
-})
-
-// Auto-calculate converted amount when exchange rate or amount changes
-watch([() => form.exchange_rate, () => form.amount], () => {
-  if (isCrossCurrencyTransfer.value && form.exchange_rate && form.amount) {
-    const rate = parseFloat(form.exchange_rate)
-    const amount = parseFloat(form.amount)
-    if (!isNaN(rate) && !isNaN(amount) && rate > 0 && amount > 0) {
-      form.converted_amount = (amount * rate).toFixed(4)
+    if (type !== 'transfer') {
+        form.transfer_to_account_id = '';
+        form.exchange_rate = '';
+        form.converted_amount = '';
     }
-  }
-})
+};
 
-// Auto-calculate exchange rate when converted amount changes
-watch(() => form.converted_amount, () => {
-  if (isCrossCurrencyTransfer.value && form.converted_amount && form.amount) {
-    const convertedAmount = parseFloat(form.converted_amount)
-    const amount = parseFloat(form.amount)
-    if (!isNaN(convertedAmount) && !isNaN(amount) && amount > 0) {
-      form.exchange_rate = (convertedAmount / amount).toFixed(6)
+const currencyOf = (id: string) =>
+    props.accounts.find((account) => account.id === id)?.currency;
+
+const source = computed(() => currencyOf(form.account_id));
+const destination = computed(() => currencyOf(form.transfer_to_account_id));
+
+const destinations = computed(() =>
+    props.accounts.filter(({ id }) => id !== form.account_id),
+);
+
+const converts = computed(
+    () =>
+        form.type === 'transfer' &&
+        source.value !== undefined &&
+        destination.value !== undefined &&
+        source.value.id !== destination.value.id,
+);
+
+const rounded = (value: number, decimals: number): number =>
+    Number(value.toFixed(decimals));
+
+// The rate and the amount received follow each other. Only the other field is
+// filled in, never the one being typed in.
+const setAmount = (value: Figure): void => {
+    form.amount = value;
+
+    if (converts.value) {
+        setRate(form.exchange_rate);
     }
-  }
-})
+};
 
-// Clear transfer fields when type changes away from 'transfer'
-watch(() => form.type, (newType) => {
-  if (newType !== 'transfer') {
-    form.transfer_to_account_id = ''
-    form.exchange_rate = ''
-    form.converted_amount = ''
-    form.exchange_rate_source = 'manual'
-  }
-})
+const setRate = (value: Figure): void => {
+    form.exchange_rate = value;
 
-// Initialize form data when modal opens or transaction changes
-watch([() => props.isOpen, () => props.transaction], () => {
-  if (props.isOpen) {
-    const editingTx = props.transaction
-    if (editingTx) {
-      // Edit mode - populate with existing transaction data
-      // Set type immediately to avoid flashing the default
-      form.type = editingTx.type || ''
-      // Use nextTick for the rest to ensure proper initialization order
-      nextTick(() => {
-        form.account_id = editingTx.account?.id?.toString() || props.defaultAccountId?.toString() || ''
-        form.amount = editingTx.amount || ''
-        form.description = editingTx.description || ''
-        // Format the stored datetime for datetime-local input
-        form.transaction_date = formatDateTimeLocal(editingTx.transaction_date)
-        form.transfer_to_account_id = editingTx.transfer_to_account?.id?.toString() || ''
-        // Exchange rate fields
-        form.exchange_rate = editingTx.exchange_rate?.toString() || ''
-        form.converted_amount = editingTx.converted_amount?.toString() || ''
-        form.exchange_rate_source = editingTx.exchange_rate_source || 'manual'
-      })
+    const received = Number(form.amount) * Number(value);
+
+    if (received > 0) {
+        form.converted_amount = rounded(
+            received,
+            currencyDecimals(destination.value?.code),
+        );
+    }
+};
+
+const setReceived = (value: Figure): void => {
+    form.converted_amount = value;
+
+    const rate = Number(value) / Number(form.amount);
+
+    if (rate > 0 && Number.isFinite(rate)) {
+        form.exchange_rate = rounded(rate, 6);
+    }
+};
+
+const { ticked, tick } = useTick(isOpen);
+
+const done = (): void => {
+    isOpen.value = false;
+    emit('success');
+};
+
+/** Clears what differs from one entry to the next; the rest is kept. */
+const startNext = (): void => {
+    form.amount = '';
+    form.converted_amount = '';
+    form.description = '';
+
+    if (form.transaction_date === filledIn.value) {
+        form.transaction_date = filledIn.value = new Date().toISOString();
+    }
+
+    emit('success');
+    void nextTick(() => document.getElementById('amount')?.focus());
+};
+
+const addingMore = ref(false);
+
+const submit = (event: SubmitEvent): void => {
+    if (
+        form.processing ||
+        deleting.value ||
+        (ticked.value && !addingMore.value)
+    ) {
+        return;
+    }
+
+    addingMore.value =
+        (event.submitter as HTMLButtonElement | null)?.value === 'more';
+
+    form.transform((data) => ({
+        ...data,
+        transaction_date: new Date(data.transaction_date)
+            .toISOString()
+            .slice(0, 19)
+            .replace('T', ' '),
+    }));
+
+    const options = {
+        preserveScroll: true,
+        onSuccess: () => {
+            if (addingMore.value) {
+                tick();
+                startNext();
+            } else {
+                tick(done);
+            }
+        },
+        onError: () => void nextTick(focusFirstError),
+    };
+
+    if (props.transaction) {
+        form.put(transactionRoutes.update(props.transaction.id).url, options);
     } else {
-      // Create mode - reset form with defaults
-      form.reset()
-      form.transaction_date = formatDateTimeLocal(new Date())
-      if (props.defaultAccountId) {
-        form.account_id = props.defaultAccountId.toString()
-      }
+        form.post(transactionRoutes.store().url, options);
     }
-  }
-}, { immediate: true })
+};
 
-const handleOpenChange = (open: boolean) => {
-  emit('update:isOpen', open)
-  if (!open) {
-    form.reset()
-    form.clearErrors()
-  }
-}
+const { deleting, destroy } = useDeleteTransaction();
+const confirming = ref(false);
 
-const submit = () => {
-  // Store original datetime value
-  const originalDateTime = form.transaction_date
-  
-  // Format datetime for backend submission
-  form.transaction_date = formatDateTimeForSubmission(form.transaction_date)
-
-  if (isEditing.value && props.transaction) {
-    // Update existing transaction
-    form.put(transactionRoutes.update({ transaction: props.transaction.id }).url, {
-      onSuccess: () => {
-        emit('success')
-        emit('update:isOpen', false)
-        form.reset()
-      },
-      onError: () => {
-        // Restore original datetime on error
-        form.transaction_date = originalDateTime
-      }
-    })
-  } else {
-    // Create new transaction
-    form.post(transactionRoutes.store().url, {
-      onSuccess: () => {
-        emit('success')
-        emit('update:isOpen', false)
-        form.reset()
-      },
-      onError: () => {
-        // Restore original datetime on error
-        form.transaction_date = originalDateTime
-      }
-    })
-  }
-}
-
-const handleDelete = () => {
-  showDeleteConfirm.value = true
-}
-
-const handleDeleteConfirmed = () => {
-  if (!props.transaction) return
-  showDeleteConfirm.value = false
-  isDeleting.value = true
-
-  router.delete(transactionRoutes.destroy({ transaction: props.transaction.id }).url, {
-    onSuccess: () => {
-      emit('success')
-      emit('update:isOpen', false)
-      form.reset()
-    },
-    onError: () => {
-      isDeleting.value = false
-    },
-    onFinish: () => {
-      isDeleting.value = false
-    }
-  })
-}
+const passcodeError = computed(
+    () => (form.errors as Record<string, string>).passcode,
+);
 </script>
+
+<template>
+    <Dialog v-model:open="isOpen">
+        <DialogContent
+            class="sm:max-w-md"
+            data-test="transaction-form"
+            @open-auto-focus="
+                focusOnOpen($event, isEditing ? undefined : '#amount')
+            "
+        >
+            <DialogTitle class="pe-8 text-lg font-semibold">
+                {{
+                    isEditing
+                        ? t('transactions.edit_transaction')
+                        : t('transactions.add_transaction')
+                }}
+            </DialogTitle>
+            <DialogDescription class="sr-only">
+                {{
+                    isEditing
+                        ? t('transactions.edit_description')
+                        : t('transactions.create_description')
+                }}
+            </DialogDescription>
+
+            <form
+                class="flex flex-col gap-3.5"
+                @submit.prevent="submit($event as SubmitEvent)"
+            >
+                <div
+                    class="relative isolate grid grid-cols-3 gap-1 rounded-full bg-muted p-1"
+                    role="group"
+                    :aria-label="t('transactions.type')"
+                >
+                    <SlidingHighlight
+                        class="rounded-full bg-card shadow-soft"
+                        :current="form.type"
+                    />
+                    <button
+                        v-for="{ value, icon, tone } in types"
+                        :key="value"
+                        type="button"
+                        class="press flex min-h-10 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-1 text-sm font-medium"
+                        :class="
+                            form.type === value
+                                ? tone
+                                : 'text-muted-foreground hover:text-foreground'
+                        "
+                        :aria-pressed="form.type === value"
+                        :data-current="form.type === value"
+                        @click="chooseType(value)"
+                    >
+                        <component
+                            :is="icon"
+                            class="size-4 shrink-0 rtl:-scale-x-100"
+                            aria-hidden="true"
+                        />
+                        <span class="truncate">
+                            {{ t(`transactions.${value}`) }}
+                        </span>
+                    </button>
+                </div>
+
+                <FormField
+                    for="amount"
+                    :label="
+                        source
+                            ? t('transactions.amount_in', { code: source.code })
+                            : t('transactions.amount')
+                    "
+                    :error="form.errors.amount"
+                >
+                    <Input
+                        id="amount"
+                        :model-value="form.amount"
+                        type="number"
+                        inputmode="decimal"
+                        step="any"
+                        min="0.01"
+                        placeholder="0.00"
+                        dir="ltr"
+                        required
+                        class="h-12 text-xl font-semibold rtl:text-right pointer-coarse:h-12 md:pointer-fine:text-xl"
+                        :aria-invalid="form.errors.amount ? true : undefined"
+                        @update:model-value="setAmount"
+                    />
+                </FormField>
+
+                <FormField
+                    v-if="allowAccountChange && !isEditing"
+                    for="account_id"
+                    :label="
+                        form.type === 'transfer'
+                            ? t('transactions.from')
+                            : t('transactions.account')
+                    "
+                    :error="form.errors.account_id"
+                >
+                    <Select v-model="form.account_id" required>
+                        <SelectTrigger
+                            id="account_id"
+                            class="w-full"
+                            :aria-invalid="
+                                form.errors.account_id ? true : undefined
+                            "
+                        >
+                            <SelectValue
+                                :placeholder="t('accounts.select_account')"
+                            />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem
+                                v-for="account in accounts"
+                                :key="account.id"
+                                :value="account.id"
+                            >
+                                {{ account.name }} ({{ account.currency.code }})
+                            </SelectItem>
+                        </SelectContent>
+                    </Select>
+                </FormField>
+
+                <Fold>
+                    <FormField
+                        v-if="form.type === 'transfer'"
+                        for="transfer_to_account_id"
+                        :label="t('transactions.transfer_to_account')"
+                        :error="form.errors.transfer_to_account_id"
+                    >
+                        <Select v-model="form.transfer_to_account_id" required>
+                            <SelectTrigger
+                                id="transfer_to_account_id"
+                                class="w-full"
+                                :aria-invalid="
+                                    form.errors.transfer_to_account_id
+                                        ? true
+                                        : undefined
+                                "
+                            >
+                                <SelectValue
+                                    :placeholder="
+                                        t(
+                                            'transactions.select_destination_account',
+                                        )
+                                    "
+                                />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem
+                                    v-for="account in destinations"
+                                    :key="account.id"
+                                    :value="account.id"
+                                >
+                                    {{ account.name }} ({{
+                                        account.currency.code
+                                    }})
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </FormField>
+                </Fold>
+                <Fold>
+                    <div v-if="converts" class="grid grid-cols-2 gap-3">
+                        <FormField
+                            for="exchange_rate"
+                            :label="
+                                t('transactions.rate_label', {
+                                    from: source?.code,
+                                    to: destination?.code,
+                                })
+                            "
+                            :error="form.errors.exchange_rate"
+                        >
+                            <Input
+                                id="exchange_rate"
+                                :aria-invalid="
+                                    form.errors.exchange_rate ? true : undefined
+                                "
+                                :model-value="form.exchange_rate"
+                                type="number"
+                                inputmode="decimal"
+                                step="any"
+                                min="0.000001"
+                                placeholder="1.00"
+                                dir="ltr"
+                                required
+                                class="rtl:text-right"
+                                @update:model-value="setRate"
+                            />
+                        </FormField>
+                        <FormField
+                            for="converted_amount"
+                            :label="
+                                t('transactions.received_in', {
+                                    code: destination?.code,
+                                })
+                            "
+                            :error="form.errors.converted_amount"
+                        >
+                            <Input
+                                id="converted_amount"
+                                :aria-invalid="
+                                    form.errors.converted_amount
+                                        ? true
+                                        : undefined
+                                "
+                                :model-value="form.converted_amount"
+                                type="number"
+                                inputmode="decimal"
+                                step="any"
+                                min="0.01"
+                                placeholder="0.00"
+                                dir="ltr"
+                                required
+                                class="rtl:text-right"
+                                @update:model-value="setReceived"
+                            />
+                        </FormField>
+                    </div>
+                </Fold>
+                <FormField
+                    for="description"
+                    :label="`${t('transactions.description')} (${t('common.optional')})`"
+                    :error="form.errors.description"
+                >
+                    <Input
+                        id="description"
+                        v-model="form.description"
+                        type="text"
+                        dir="auto"
+                        maxlength="255"
+                        class="rtl:text-right"
+                        :placeholder="t('transactions.description_placeholder')"
+                    />
+                </FormField>
+
+                <FormField
+                    :label="t('transactions.date')"
+                    :error="form.errors.transaction_date"
+                >
+                    <DateTimePicker
+                        :label="t('transactions.date')"
+                        v-model="form.transaction_date"
+                        :placeholder="t('transactions.select_date_time')"
+                    />
+                </FormField>
+
+                <p
+                    v-if="passcodeError"
+                    class="text-[0.8125rem] text-destructive"
+                    role="alert"
+                >
+                    {{ passcodeError }}
+                </p>
+
+                <div class="flex flex-wrap gap-2 pt-1">
+                    <Button
+                        :loading="deleting"
+                        v-if="isEditing"
+                        type="button"
+                        variant="outline"
+                        class="text-destructive hover:text-destructive"
+                        :disabled="form.processing || deleting"
+                        @click="confirming = true"
+                    >
+                        <Trash2 aria-hidden="true" />
+                        {{ t('common.delete') }}
+                    </Button>
+                    <Button
+                        :loading="form.processing && !addingMore"
+                        :done="ticked && !addingMore"
+                        type="submit"
+                        class="flex-1"
+                        :disabled="form.processing || deleting"
+                        data-test="save-transaction"
+                    >
+                        {{
+                            isEditing
+                                ? t('common.save_changes')
+                                : t('transactions.add_transaction')
+                        }}
+                    </Button>
+                    <!-- Second in the form, so Enter saves and closes. -->
+                    <Button
+                        :loading="form.processing && addingMore"
+                        :done="ticked && addingMore"
+                        v-if="!isEditing"
+                        type="submit"
+                        value="more"
+                        variant="outline"
+                        class="w-full"
+                        :disabled="form.processing"
+                        data-test="save-and-add"
+                    >
+                        {{ t('transactions.save_and_add') }}
+                    </Button>
+                </div>
+            </form>
+
+            <DeleteTransactionDialog
+                v-if="transaction"
+                v-model:open="confirming"
+                :transaction="transaction"
+                :deleting="deleting"
+                @confirm="destroy(transaction.id, done)"
+            />
+        </DialogContent>
+    </Dialog>
+</template>
