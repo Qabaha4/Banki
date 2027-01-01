@@ -8,9 +8,26 @@ use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class TransactionRequest extends FormRequest
 {
+    /**
+     * Holds data that did not come from the form to the rules of the form.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     *
+     * @throws ValidationException
+     */
+    public static function check(array $data): array
+    {
+        $request = static::create('/', 'PUT', $data);
+        $request->setContainer(app())->setRedirector(app('redirect'))->validateResolved();
+
+        return $request->transactionData();
+    }
+
     public function authorize(): bool
     {
         return true;

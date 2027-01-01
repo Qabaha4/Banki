@@ -129,10 +129,7 @@ class EditRestorer
             $data['converted_amount'] = $received;
         }
 
-        $request = TransactionRequest::create('/', 'PUT', $data);
-        $request->setContainer(app())->setRedirector(app('redirect'))->validateResolved();
-
-        return $request->transactionData();
+        return TransactionRequest::check($data);
     }
 
     /**

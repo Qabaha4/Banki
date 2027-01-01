@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AiConnection;
 use Carbon\Carbon;
 use DateTimeZone;
 use Illuminate\Database\Eloquent\Builder;
@@ -9,7 +10,8 @@ use Illuminate\Http\Request;
 
 /**
  * Days as the reader's clock has them. The browser reports its time zone in a
- * cookie; until it has, days are those of the application's time zone.
+ * cookie, and an AI app has the one saved when it was connected. Without
+ * either, days are those of the application's time zone.
  */
 class ReaderCalendar
 {
@@ -17,7 +19,7 @@ class ReaderCalendar
 
     public function timezone(): string
     {
-        $timezone = $this->request->cookie('timezone');
+        $timezone = AiConnection::current()->timezone ?? $this->request->cookie('timezone');
 
         return in_array($timezone, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true)
             ? $timezone
