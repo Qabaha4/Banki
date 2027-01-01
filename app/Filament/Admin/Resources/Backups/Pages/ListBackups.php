@@ -4,13 +4,15 @@ namespace App\Filament\Admin\Resources\Backups\Pages;
 
 use App\Filament\Admin\Resources\Backups\BackupsResource;
 use App\Jobs\CreateBackupJob;
-use App\Models\Backup;
 use App\Services\BackupService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
-use Illuminate\Support\Facades\Storage;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Number;
+use Throwable;
 
 class ListBackups extends ListRecords
 {
@@ -19,99 +21,58 @@ class ListBackups extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('createBackup')
-                ->label('Create Backup')
-                ->icon('heroicon-m-plus-circle')
-                ->color('primary')
-                ->action(function () {
-                    $queue = config('queue.default');
-
-                    if ($queue === 'sync') {
-                        set_time_limit(0);
-
-                        try {
-                            app(BackupService::class)->create();
-
-                            Notification::make()
-                                ->title('Backup created successfully.')
-                                ->success()
-                                ->send();
-                        } catch (\Throwable $e) {
-                            Notification::make()
-                                ->title('Backup creation failed')
-                                ->body($e->getMessage())
-                                ->danger()
-                                ->persistent()
-                                ->send();
-                        }
-
-                        return;
-                    }
-
-                    dispatch(new CreateBackupJob());
-
-                    Notification::make()
-                        ->title('Backup creation has been queued.')
-                        ->success()
-                        ->send();
-                }),
-
             Action::make('uploadBackup')
-                ->label('Upload Backup')
-                ->icon('heroicon-m-arrow-up-tray')
+                ->label('Upload backup')
+                ->icon(Heroicon::ArrowUpTray)
                 ->color('gray')
-                ->form([
+                ->modalWidth('lg')
+                ->modalSubmitActionLabel('Upload')
+                ->schema([
                     FileUpload::make('file')
-                        ->label('Backup Archive (.zip)')
+                        ->label('Backup file (.zip)')
                         ->acceptedFileTypes(['application/zip', 'application/x-zip-compressed', 'application/zip-compressed'])
-                        ->disk('backups')
-                        ->maxSize(500 * 1024 * 1024)
+                        ->maxSize(self::largestUpload())
+                        ->helperText('Up to '.Number::fileSize(self::largestUpload() * 1024).' on this server')
+                        // The service gives it a name and puts it in its place.
+                        ->storeFiles(false)
                         ->required(),
                 ])
-                ->action(function (array $data) {
-                    $filename = $data['file'];
-                    $disk = Storage::disk('backups');
+                ->action(function (array $data): void {
+                    $backup = app(BackupService::class)->upload($data['file']);
 
-                    if (!$disk->exists($filename)) {
-                        Notification::make()
-                            ->title('Upload failed')
-                            ->body('File not found after upload.')
-                            ->danger()
-                            ->persistent()
-                            ->send();
+                    Notification::make()->title('Backup uploaded')->body($backup->filename)->success()->send();
+                }),
+
+            Action::make('createBackup')
+                ->label('Create backup')
+                ->icon(Heroicon::Plus)
+                ->action(function (): void {
+                    if (config('queue.default') !== 'sync') {
+                        dispatch(new CreateBackupJob);
+                        Notification::make()->title('The backup is being made')->success()->send();
+
                         return;
                     }
 
-                    $mimeType = $disk->mimeType($filename);
-                    $allowedMimes = ['application/zip', 'application/x-zip-compressed', 'application/zip-compressed'];
+                    set_time_limit(0);
 
-                    if (!in_array($mimeType, $allowedMimes)) {
-                        $disk->delete($filename);
-                        Notification::make()
-                            ->title('Upload failed')
-                            ->body('Only ZIP files are accepted.')
-                            ->danger()
-                            ->persistent()
-                            ->send();
+                    try {
+                        app(BackupService::class)->create();
+                    } catch (Throwable $e) {
+                        report($e);
+                        Notification::make()->title('The backup failed')->body($e->getMessage())->danger()->persistent()->send();
+
                         return;
                     }
 
-                    $backup = Backup::create([
-                        'filename' => $filename,
-                        'file_path' => $filename,
-                        'file_size' => $disk->size($filename),
-                        'status' => Backup::STATUS_COMPLETED,
-                        'notes' => 'Uploaded from local device',
-                        'started_at' => now(),
-                        'completed_at' => now(),
-                    ]);
-
-                    Notification::make()
-                        ->title('Backup uploaded successfully.')
-                        ->body($backup->filename)
-                        ->success()
-                        ->send();
+                    Notification::make()->title('Backup created')->success()->send();
                 }),
         ];
+    }
+
+    /** In kilobytes: what we allow, or what PHP does when that is less. */
+    private static function largestUpload(): int
+    {
+        return (int) min(BackupService::LARGEST_UPLOAD, UploadedFile::getMaxFilesize() / 1024);
     }
 }

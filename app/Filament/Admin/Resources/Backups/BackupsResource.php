@@ -2,20 +2,18 @@
 
 namespace App\Filament\Admin\Resources\Backups;
 
-use App\Filament\Admin\Resources\Backups\Pages;
 use App\Filament\Admin\Resources\Backups\Tables\BackupsTable;
 use App\Models\Backup;
 use BackedEnum;
 use Filament\Resources\Resource;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 
 class BackupsResource extends Resource
 {
     protected static ?string $model = Backup::class;
 
-    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-archive-box';
-
-    protected static string|\UnitEnum|null $navigationGroup = 'System Management';
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArchiveBox;
 
     protected static ?string $navigationLabel = 'Backups';
 
@@ -23,7 +21,7 @@ class BackupsResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Backups';
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 5;
 
     public static function table(Table $table): Table
     {
@@ -40,11 +38,6 @@ class BackupsResource extends Resource
         return false;
     }
 
-    public static function getRelations(): array
-    {
-        return [];
-    }
-
     public static function getPages(): array
     {
         return [
@@ -55,17 +48,19 @@ class BackupsResource extends Resource
     public static function getNavigationBadge(): ?string
     {
         $count = Backup::where('status', Backup::STATUS_FAILED)->count();
+
         return $count > 0 ? (string) $count : null;
     }
 
-    public static function getNavigationBadgeColor(): string|null
+    public static function getNavigationBadgeColor(): ?string
     {
         return 'danger';
     }
 
-    public static function getNavigationBadgeTooltip(): string|null
+    public static function getNavigationBadgeTooltip(): ?string
     {
         $count = Backup::where('status', Backup::STATUS_FAILED)->count();
+
         return $count === 1 ? '1 failed backup' : "{$count} failed backups";
     }
 }

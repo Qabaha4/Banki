@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\BackupService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -22,6 +23,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Only admins upload through Livewire, and only backups. It stops at 12 MB otherwise.
+        config(['livewire.temporary_file_upload.rules' => ['required', 'file', 'max:'.BackupService::LARGEST_UPLOAD]]);
+
         // Counted apart, so that browsing or searching never stops someone saving.
         RateLimiter::for('app', fn (Request $request) => $request->isMethodSafe()
             ? Limit::perMinute(180)->by("read|{$request->user()?->id}")

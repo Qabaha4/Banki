@@ -12,6 +12,9 @@ use ZipArchive;
 
 class BackupService
 {
+    /** In kilobytes. Restoring one takes up to this much too. */
+    public const LARGEST_UPLOAD = 500 * 1024;
+
     protected string $backupsDisk;
 
     protected int $minDiskSpaceBytes = 500 * 1024 * 1024;
@@ -73,7 +76,7 @@ class BackupService
     {
         $allowedMimes = ['application/zip', 'application/x-zip-compressed', 'application/zip-compressed'];
 
-        if ($file->getClientOriginalExtension() !== 'zip' || !in_array($file->getMimeType(), $allowedMimes)) {
+        if ($file->getClientOriginalExtension() !== 'zip' || ! in_array($file->getMimeType(), $allowedMimes)) {
             throw ValidationException::withMessages(['file' => 'Only ZIP files are accepted.']);
         }
 
@@ -124,7 +127,7 @@ class BackupService
 
     public function getDownloadPath(Backup $backup): ?string
     {
-        if (!$backup->isCompleted()) {
+        if (! $backup->isCompleted()) {
             return null;
         }
 
@@ -141,7 +144,7 @@ class BackupService
         $freeSpace = disk_free_space(Storage::disk($this->backupsDisk)->path('/'));
         if ($freeSpace !== false && $freeSpace < $this->minDiskSpaceBytes) {
             throw new \RuntimeException(
-                'Insufficient disk space. At least ' . $this->formatBytes($this->minDiskSpaceBytes) . ' required for backup generation.'
+                'Insufficient disk space. At least '.$this->formatBytes($this->minDiskSpaceBytes).' required for backup generation.'
             );
         }
     }
@@ -183,7 +186,8 @@ class BackupService
                 DB::select("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
             ),
             'mysql' => (function () {
-                $key = 'Tables_in_' . DB::connection()->getDatabaseName();
+                $key = 'Tables_in_'.DB::connection()->getDatabaseName();
+
                 return array_map(fn ($t) => $t->$key, DB::select('SHOW TABLES'));
             })(),
             'pgsql' => array_map(
@@ -207,13 +211,13 @@ class BackupService
     protected function createZipArchive(string $sourceDir, string $filename): string
     {
         $zipPath = Storage::disk($this->backupsDisk)->path($filename);
-        $zip = new ZipArchive();
+        $zip = new ZipArchive;
 
         if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
             throw new \RuntimeException("Failed to create ZIP archive at: {$zipPath}");
         }
 
-        $baseDirName = 'moneyaccounts-backup-' . now()->format('Ymd-His');
+        $baseDirName = 'moneyaccounts-backup-'.now()->format('Ymd-His');
 
         $files = new \RecursiveIteratorIterator(
             new \RecursiveDirectoryIterator($sourceDir, \RecursiveDirectoryIterator::SKIP_DOTS),
@@ -221,10 +225,10 @@ class BackupService
         );
 
         foreach ($files as $file) {
-            if (!$file->isFile()) {
+            if (! $file->isFile()) {
                 continue;
             }
-            $relativePath = $baseDirName . '/' . substr($file->getRealPath(), strlen($sourceDir) + 1);
+            $relativePath = $baseDirName.'/'.substr($file->getRealPath(), strlen($sourceDir) + 1);
             $zip->addFile($file->getRealPath(), $relativePath);
         }
 
@@ -252,7 +256,7 @@ class BackupService
 
     protected function ensureDirectoryExists(string $path): void
     {
-        if (!is_dir($path)) {
+        if (! is_dir($path)) {
             mkdir($path, 0755, true);
         }
     }
@@ -300,6 +304,7 @@ class BackupService
             $bytes /= 1024;
             $i++;
         }
-        return round($bytes, 2) . ' ' . $units[$i];
+
+        return round($bytes, 2).' '.$units[$i];
     }
 }

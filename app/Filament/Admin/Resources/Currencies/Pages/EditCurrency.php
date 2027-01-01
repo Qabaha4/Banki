@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources\Currencies\Pages;
 
 use App\Filament\Admin\Resources\Currencies\CurrencyResource;
 use Filament\Actions\DeleteAction;
+use Filament\Actions\RestoreAction;
 use Filament\Resources\Pages\EditRecord;
 
 class EditCurrency extends EditRecord
@@ -14,6 +15,7 @@ class EditCurrency extends EditRecord
     {
         return [
             DeleteAction::make(),
+            RestoreAction::make(),
         ];
     }
 }

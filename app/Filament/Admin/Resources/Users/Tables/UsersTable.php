@@ -2,20 +2,24 @@
 
 namespace App\Filament\Admin\Resources\Users\Tables;
 
+use App\Filament\Admin\Resources\Users\UserResource;
+use App\Models\User;
+use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Actions\ViewAction;
-use Filament\Actions\Action;
-use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ForceDeleteBulkAction;
+use Filament\Actions\RestoreAction;
+use Filament\Actions\RestoreBulkAction;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
-use Illuminate\Support\Facades\Auth;
 
 class UsersTable
 {
@@ -24,168 +28,114 @@ class UsersTable
         return $table
             ->columns([
                 TextColumn::make('name')
-                    ->label('Full Name')
-                    ->searchable()
+                    ->searchable(['name', 'email'])
                     ->sortable()
-                    ->weight('bold'),
-                
-                TextColumn::make('email')
-                    ->label('Email Address')
-                    ->searchable()
-                    ->sortable()
-                    ->copyable()
-                    ->copyMessage('Email copied!')
-                    ->icon('heroicon-m-envelope'),
-                
+                    ->weight('medium')
+                    ->description(fn (User $record): string => $record->email),
+
                 TextColumn::make('role')
-                    ->label('Role')
-                    ->searchable()
                     ->sortable()
                     ->badge()
-                    ->color(fn (string $state): string => match ($state) {
-                        'admin' => 'danger',
-                        'user' => 'success',
-                        default => 'gray',
-                    })
-                    ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'admin' => 'Administrator',
-                        'user' => 'User',
-                        default => ucfirst($state),
-                    }),
-                
-                IconColumn::make('email_verified_at')
-                    ->label('Email Verified')
+                    ->color(fn (string $state): string => $state === 'admin' ? 'primary' : 'gray')
+                    ->formatStateUsing(fn (string $state): string => $state === 'admin' ? 'Admin' : 'User'),
+
+                IconColumn::make('email_verified')
+                    ->label('Email verified')
                     ->boolean()
-                    ->trueIcon('heroicon-o-check-circle')
-                    ->falseIcon('heroicon-o-x-circle')
-                    ->trueColor('success')
                     ->falseColor('warning')
-                    ->state(fn ($record) => !is_null($record->email_verified_at)),
-                
-                IconColumn::make('two_factor_enabled')
-                    ->label('2FA')
+                    ->state(fn (User $record): bool => $record->hasVerifiedEmail()),
+
+                IconColumn::make('two_factor')
+                    ->label('Two-factor')
                     ->boolean()
-                    ->trueIcon('heroicon-o-shield-check')
-                    ->falseIcon('heroicon-o-shield-exclamation')
-                    ->trueColor('success')
                     ->falseColor('gray')
-                    ->state(fn ($record) => !empty($record->two_factor_secret)),
-                
+                    ->state(fn (User $record): bool => $record->hasEnabledTwoFactorAuthentication()),
+
                 TextColumn::make('accounts_count')
                     ->label('Accounts')
-                    ->counts('accounts')
-                    ->badge()
-                    ->color('info')
-                    ->alignCenter(),
-                
+                    ->numeric()
+                    ->sortable()
+                    ->alignEnd(),
+
                 TextColumn::make('transactions_count')
                     ->label('Transactions')
-                    ->counts('transactions')
-                    ->badge()
-                    ->color('primary')
-                    ->alignCenter(),
-                
+                    ->numeric()
+                    ->sortable()
+                    ->alignEnd(),
+
                 TextColumn::make('created_at')
                     ->label('Joined')
-                    ->dateTime()
                     ->sortable()
                     ->since()
-                    ->toggleable(isToggledHiddenByDefault: true),
-                
-                TextColumn::make('updated_at')
-                    ->label('Last Updated')
-                    ->dateTime()
-                    ->sortable()
-                    ->since()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->dateTimeTooltip(),
             ])
             ->filters([
                 SelectFilter::make('role')
-                    ->label('Role')
-                    ->options([
-                        'user' => 'User',
-                        'admin' => 'Administrator',
-                    ]),
-                
+                    ->options(['user' => 'User', 'admin' => 'Admin']),
+
                 TernaryFilter::make('email_verified_at')
-                    ->label('Email Verification')
-                    ->placeholder('All users')
-                    ->trueLabel('Verified only')
-                    ->falseLabel('Unverified only')
-                    ->queries(
-                        true: fn ($query) => $query->whereNotNull('email_verified_at'),
-                        false: fn ($query) => $query->whereNull('email_verified_at'),
-                    ),
-                
-                TernaryFilter::make('two_factor_enabled')
-                    ->label('Two-Factor Authentication')
-                    ->placeholder('All users')
-                    ->trueLabel('2FA enabled')
-                    ->falseLabel('2FA disabled')
-                    ->queries(
-                        true: fn ($query) => $query->whereNotNull('two_factor_secret'),
-                        false: fn ($query) => $query->whereNull('two_factor_secret'),
-                    ),
-                
+                    ->label('Email')
+                    ->nullable()
+                    ->trueLabel('Verified')
+                    ->falseLabel('Not verified'),
+
+                TernaryFilter::make('two_factor_confirmed_at')
+                    ->label('Two-factor')
+                    ->nullable()
+                    ->trueLabel('On')
+                    ->falseLabel('Off'),
+
                 TrashedFilter::make()
-                    ->label('Deleted Users'),
+                    ->label('Deleted users'),
             ])
+            ->recordUrl(fn (User $record): string => UserResource::getUrl('edit', ['record' => $record]))
             ->recordActions([
-                ViewAction::make()
-                    ->icon('heroicon-m-eye')
-                    ->color('info'),
-                EditAction::make()
-                    ->icon('heroicon-m-pencil-square')
-                    ->color('warning'),
-                Action::make('toggle_role')
-                    ->label(fn ($record) => $record->role === 'admin' ? 'Remove Admin' : 'Make Admin')
-                    ->icon(fn ($record) => $record->role === 'admin' ? 'heroicon-m-shield-exclamation' : 'heroicon-m-shield-check')
-                    ->color(fn ($record) => $record->role === 'admin' ? 'danger' : 'success')
-                    ->requiresConfirmation()
-                    ->modalHeading(fn ($record) => ($record->role === 'admin' ? 'Remove Admin Role' : 'Grant Admin Role'))
-                    ->modalDescription(fn ($record) => 'Are you sure you want to ' . ($record->role === 'admin' ? 'remove admin privileges from' : 'grant admin privileges to') . ' this user? This will affect their access to the admin panel.')
-                    ->modalSubmitActionLabel(fn ($record) => $record->role === 'admin' ? 'Remove Admin' : 'Grant Admin')
-                    ->action(fn ($record) => $record->update(['role' => $record->role === 'admin' ? 'user' : 'admin']))
-                    ->successNotificationTitle(fn ($record) => 'User role updated successfully')
-                    ->visible(fn ($record) => (Auth::user()?->isAdmin() ?? false) && $record->id !== Auth::id()),
-                Action::make('reset_2fa')
-                    ->label('Reset 2FA')
-                    ->icon('heroicon-m-key')
-                    ->color('warning')
-                    ->requiresConfirmation()
-                    ->modalHeading('Reset Two-Factor Authentication')
-                    ->modalDescription('Are you sure you want to reset this user\'s two-factor authentication? They will need to set it up again.')
-                    ->modalSubmitActionLabel('Reset 2FA')
-                    ->action(function ($record) {
-                        $record->update([
+                ActionGroup::make([
+                    EditAction::make(),
+
+                    Action::make('toggle_role')
+                        ->label(fn (User $record): string => $record->isAdmin() ? 'Remove admin' : 'Make admin')
+                        ->icon(fn (User $record): Heroicon => $record->isAdmin() ? Heroicon::ShieldExclamation : Heroicon::ShieldCheck)
+                        ->requiresConfirmation()
+                        ->modalHeading(fn (User $record): string => $record->isAdmin() ? "Remove admin from {$record->name}?" : "Make {$record->name} an admin?")
+                        ->modalDescription(fn (User $record): string => $record->isAdmin()
+                            ? 'They keep their own accounts, but can no longer open this panel.'
+                            : 'They will be able to manage all users, currencies and backups.')
+                        ->action(fn (User $record) => $record->update(['role' => $record->isAdmin() ? 'user' : 'admin']))
+                        ->successNotificationTitle('Role changed')
+                        ->hidden(fn (User $record): bool => $record->is(auth()->user()) || $record->trashed()),
+
+                    Action::make('reset_2fa')
+                        ->label('Turn off two-factor')
+                        ->icon(Heroicon::Key)
+                        ->requiresConfirmation()
+                        ->modalHeading(fn (User $record): string => "Turn off two-factor for {$record->name}?")
+                        ->modalDescription('They can sign in with only their password until they set it up again. Do this when they have lost their device.')
+                        // These fields cannot be filled in, so that no form ever reaches them.
+                        ->action(fn (User $record) => $record->forceFill([
                             'two_factor_secret' => null,
                             'two_factor_recovery_codes' => null,
                             'two_factor_confirmed_at' => null,
-                        ]);
-                    })
-                    ->successNotificationTitle('Two-factor authentication reset successfully')
-                    ->visible(fn ($record) => $record->two_factor_secret !== null),
-            ])
-            ->bulkActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make()
-                        ->requiresConfirmation()
-                        ->modalHeading('Delete selected users')
-                        ->modalDescription('Are you sure you want to delete these users? This will soft delete them and they can be restored later.')
-                        ->modalSubmitActionLabel('Yes, delete them')
-                        ->successNotificationTitle('Users deleted successfully'),
-                    RestoreBulkAction::make()
-                        ->successNotificationTitle('Users restored successfully'),
-                    ForceDeleteBulkAction::make()
-                        ->requiresConfirmation()
-                        ->modalHeading('Permanently delete selected users')
-                        ->modalDescription('Are you sure you want to permanently delete these users? This action cannot be undone and will remove all their data.')
-                        ->modalSubmitActionLabel('Yes, delete permanently')
-                        ->successNotificationTitle('Users permanently deleted'),
+                        ])->save())
+                        ->successNotificationTitle('Two-factor turned off')
+                        ->visible(fn (User $record): bool => $record->two_factor_secret !== null),
+
+                    DeleteAction::make()
+                        ->modalDescription('They can no longer sign in. You can restore them later.'),
+                    RestoreAction::make(),
                 ]),
             ])
-            ->defaultSort('created_at', 'desc')
-            ->striped()
-            ->paginated([10, 25, 50, 100]);
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make()
+                        ->modalDescription('They can no longer sign in. You can restore them later.')
+                        ->authorizeIndividualRecords(fn (User $record): bool => UserResource::canDelete($record)),
+                    RestoreBulkAction::make(),
+                    ForceDeleteBulkAction::make()
+                        ->modalDescription('This also deletes all their accounts and transactions, and cannot be undone.')
+                        ->authorizeIndividualRecords(fn (User $record): bool => UserResource::canForceDelete($record)),
+                ]),
+            ])
+            ->defaultSort('created_at', 'desc');
     }
 }
