@@ -2,186 +2,164 @@
 
 namespace App\Filament\Admin\Resources\AuditLogs\Tables;
 
+use App\Models\AuditLog;
 use Filament\Actions\ViewAction;
-use Filament\Schemas\Components\Section;
-use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\DatePicker;
+use Filament\Infolists\Components\RepeatableEntry;
+use Filament\Infolists\Components\RepeatableEntry\TableColumn;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
+use Filament\Tables\Columns\Column;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Columns\BadgeColumn;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 class AuditLogsTable
 {
+    private const ACTIONS = [
+        'created' => 'Created',
+        'updated' => 'Updated',
+        'deleted' => 'Deleted',
+        'restored' => 'Restored',
+        'force_deleted' => 'Deleted for good',
+    ];
+
     public static function configure(Table $table): Table
     {
         return $table
-            ->columns([
-                TextColumn::make('user.name')
-                    ->label('User')
-                    ->searchable()
-                    ->sortable()
-                    ->icon('heroicon-m-user')
-                    ->description(fn ($record) => $record->user?->email),
-                
-                BadgeColumn::make('action')
-                    ->label('Action')
-                    ->colors([
-                        'success' => ['created', 'restored'],
-                        'warning' => ['updated'],
-                        'danger' => ['deleted', 'force_deleted'],
-                        'info' => ['viewed'],
-                    ])
-                    ->icons([
-                        'heroicon-m-plus' => 'created',
-                        'heroicon-m-pencil' => 'updated',
-                        'heroicon-m-trash' => 'deleted',
-                        'heroicon-m-arrow-path' => 'restored',
-                        'heroicon-m-x-mark' => 'force_deleted',
-                        'heroicon-m-eye' => 'viewed',
-                    ]),
-                
-                TextColumn::make('model_type')
-                    ->label('Model')
-                    ->formatStateUsing(fn (string $state): string => class_basename($state))
-                    ->badge()
-                    ->color('gray'),
-                
-                TextColumn::make('description')
-                    ->label('Description')
-                    ->searchable()
-                    ->limit(50)
-                    ->tooltip(function (TextColumn $column): ?string {
-                        $state = $column->getState();
-                        if (strlen($state) <= 50) {
-                            return null;
-                        }
-                        return $state;
-                    }),
-                
-                TextColumn::make('ip_address')
-                    ->label('IP Address')
-                    ->searchable()
-                    ->toggleable(isToggledHiddenByDefault: true),
-                
-                TextColumn::make('created_at')
-                    ->label('Date')
-                    ->dateTime()
-                    ->sortable()
-                    ->since()
-                    ->tooltip(fn ($record) => $record->created_at->format('Y-m-d H:i:s')),
-            ])
+            ->columns(self::columns())
             ->filters([
                 SelectFilter::make('action')
-                    ->label('Action')
-                    ->options([
-                        'created' => 'Created',
-                        'updated' => 'Updated',
-                        'deleted' => 'Deleted',
-                        'restored' => 'Restored',
-                        'force_deleted' => 'Force Deleted',
-                    ]),
-                
+                    ->options(self::ACTIONS),
+
                 SelectFilter::make('model_type')
-                    ->label('Model Type')
-                    ->options([
-                        'App\\Models\\User' => 'User',
-                        'App\\Models\\Currency' => 'Currency',
-                        'App\\Models\\Account' => 'Account',
-                        'App\\Models\\Transaction' => 'Transaction',
-                    ]),
-                
+                    ->label('What')
+                    ->options(fn (): array => AuditLog::query()->distinct()->orderBy('model_type')->pluck('model_type')
+                        ->mapWithKeys(fn (string $type): array => [$type => self::nameOf($type)])->all()),
+
                 SelectFilter::make('user_id')
-                    ->label('User')
+                    ->label('Who')
                     ->relationship('user', 'name')
                     ->searchable()
                     ->preload(),
-                
+
                 Filter::make('created_at')
-                    ->form([
-                        \Filament\Forms\Components\DatePicker::make('created_from')
-                            ->label('From Date'),
-                        \Filament\Forms\Components\DatePicker::make('created_until')
-                            ->label('Until Date'),
+                    ->schema([
+                        DatePicker::make('from'),
+                        DatePicker::make('until'),
                     ])
-                    ->query(function (Builder $query, array $data): Builder {
-                        return $query
-                            ->when(
-                                $data['created_from'],
-                                fn (Builder $query, $date): Builder => $query->whereDate('created_at', '>=', $date),
-                            )
-                            ->when(
-                                $data['created_until'],
-                                fn (Builder $query, $date): Builder => $query->whereDate('created_at', '<=', $date),
-                            );
-                    }),
+                    ->query(fn (Builder $query, array $data): Builder => $query
+                        ->when($data['from'], fn (Builder $query, string $date): Builder => $query->whereDate('created_at', '>=', $date))
+                        ->when($data['until'], fn (Builder $query, string $date): Builder => $query->whereDate('created_at', '<=', $date))),
             ])
             ->recordActions([
                 ViewAction::make()
-                    ->label('View Details')
-                    ->icon('heroicon-m-eye')
-                    ->modal()
-                    ->form([
-                        Section::make('Audit Details')
-                            ->schema([
-                                Grid::make(2)
-                                    ->schema([
-                                        Placeholder::make('user_name')
-                                            ->label('User')
-                                            ->content(fn ($record) => $record->user?->name ?? 'System'),
-                                        
-                                        Placeholder::make('action')
-                                            ->label('Action')
-                                            ->content(fn ($record) => ucfirst($record->action)),
-                                        
-                                        Placeholder::make('model_type')
-                                            ->label('Model Type')
-                                            ->content(fn ($record) => class_basename($record->model_type)),
-                                        
-                                        Placeholder::make('model_id')
-                                            ->label('Model ID')
-                                            ->content(fn ($record) => $record->model_id),
-                                        
-                                        Placeholder::make('ip_address')
-                                            ->label('IP Address')
-                                            ->content(fn ($record) => $record->ip_address),
-                                        
-                                        Placeholder::make('created_at')
-                                            ->label('Date & Time')
-                                            ->content(fn ($record) => $record->created_at->format('Y-m-d H:i:s')),
-                                    ]),
-                                
-                                Placeholder::make('description')
-                                    ->label('Description')
-                                    ->content(fn ($record) => $record->description)
-                                    ->columnSpanFull(),
-                                
-                                Placeholder::make('user_agent')
-                                    ->label('User Agent')
-                                    ->content(fn ($record) => $record->user_agent)
-                                    ->columnSpanFull(),
-                            ]),
-                        
-                        Section::make('Changes')
-                            ->schema([
-                                Placeholder::make('old_values')
-                                    ->label('Previous Values')
-                                    ->content(fn ($record) => $record->old_values ? json_encode($record->old_values, JSON_PRETTY_PRINT) : 'No previous values')
-                                    ->visible(fn ($record) => !empty($record->old_values)),
-                                
-                                Placeholder::make('new_values')
-                                    ->label('New Values')
-                                    ->content(fn ($record) => $record->new_values ? json_encode($record->new_values, JSON_PRETTY_PRINT) : 'No new values')
-                                    ->visible(fn ($record) => !empty($record->new_values)),
+                    ->label('Details')
+                    ->modalHeading(fn (AuditLog $record): string => $record->description ?? 'Change')
+                    ->schema([
+                        Grid::make(2)->schema([
+                            TextEntry::make('user.name')->label('Who')->placeholder('System'),
+                            TextEntry::make('created_at')->label('When')->dateTime(),
+                            TextEntry::make('ip_address')->label('IP address')->placeholder('Unknown'),
+                            TextEntry::make('model_id')->label('ID')->copyable(),
+                            TextEntry::make('user_agent')->label('Browser')->placeholder('Unknown')->columnSpanFull(),
+                        ]),
+
+                        RepeatableEntry::make('changes')
+                            ->state(fn (AuditLog $record): array => self::changes($record))
+                            ->table([
+                                TableColumn::make('Field'),
+                                TableColumn::make('Before'),
+                                TableColumn::make('After'),
                             ])
-                            ->visible(fn ($record) => !empty($record->old_values) || !empty($record->new_values))
-                            ->collapsible(),
+                            ->schema([
+                                TextEntry::make('field'),
+                                TextEntry::make('before')->placeholder('Empty'),
+                                TextEntry::make('after')->placeholder('Empty'),
+                            ])
+                            ->visible(fn (AuditLog $record): bool => self::changes($record) !== []),
                     ]),
             ])
-            ->defaultSort('created_at', 'desc')
-            ->striped()
-            ->paginated([25, 50, 100]);
+            ->defaultSort(fn (Builder $query): Builder => $query->latest('created_at')->latest('id'))
+            ->paginated([25, 50, 100])
+            ->emptyStateHeading('No changes yet')
+            ->emptyStateDescription('What people change in the app and in this panel is listed here.');
+    }
+
+    /**
+     * @return array<int, Column>
+     */
+    public static function columns(bool $sortable = true): array
+    {
+        return [
+            TextColumn::make('description')
+                ->label('Change')
+                ->searchable($sortable)
+                ->weight('medium')
+                ->wrap(),
+
+            TextColumn::make('action')
+                ->badge()
+                ->color(fn (string $state): string => match ($state) {
+                    'created', 'restored' => 'success',
+                    'deleted', 'force_deleted' => 'danger',
+                    default => 'gray',
+                })
+                ->formatStateUsing(fn (string $state): string => self::ACTIONS[$state] ?? Str::headline($state)),
+
+            TextColumn::make('user.name')
+                ->label('Who')
+                ->searchable($sortable)
+                ->placeholder('System'),
+
+            TextColumn::make('created_at')
+                ->label('When')
+                ->sortable($sortable)
+                ->since()
+                ->dateTimeTooltip(),
+        ];
+    }
+
+    /**
+     * Only what is different, and not the time of the change itself.
+     *
+     * @return array<int, array{field: string, before: ?string, after: ?string}>
+     */
+    private static function changes(AuditLog $record): array
+    {
+        $before = $record->old_values ?? [];
+        $after = $record->new_values ?? [];
+
+        return collect($before + $after)
+            ->keys()
+            ->reject(fn (string $field): bool => $field === 'updated_at' || self::written($before[$field] ?? null) === self::written($after[$field] ?? null))
+            ->map(fn (string $field): array => [
+                'field' => Str::headline($field),
+                'before' => self::written($before[$field] ?? null),
+                'after' => self::written($after[$field] ?? null),
+            ])
+            ->values()
+            ->all();
+    }
+
+    private static function written(mixed $value): ?string
+    {
+        return match (true) {
+            $value === null => null,
+            is_bool($value) => $value ? '1' : '0',
+            // The same moment is written in two ways, before and after.
+            is_string($value) && preg_match('/^\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d/', $value) === 1 => Carbon::parse($value)->format('Y-m-d H:i:s'),
+            is_scalar($value) => (string) $value,
+            default => json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        };
+    }
+
+    private static function nameOf(string $type): string
+    {
+        return Str::headline(class_basename($type));
     }
 }
