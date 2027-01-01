@@ -4,6 +4,8 @@ import { LoaderCircle } from '@lucide/vue';
 defineProps<{
     processing?: boolean;
     processingLabel?: string;
+    /** Something has to be chosen first. */
+    disabled?: boolean;
 }>();
 </script>
 
@@ -11,7 +13,7 @@ defineProps<{
     <button
         type="submit"
         class="pub-btn pub-btn-primary w-full"
-        :disabled="processing"
+        :disabled="processing || disabled"
         :aria-busy="processing"
     >
         <LoaderCircle
