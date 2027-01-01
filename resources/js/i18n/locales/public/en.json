@@ -8,7 +8,8 @@
       "reset": "Choose a new password",
       "verify": "Verify your email",
       "confirm": "Confirm your password",
-      "two_factor": "Two-factor sign-in"
+      "two_factor": "Two-factor sign-in",
+      "connect": "Connect an AI app"
     },
     "nav": {
       "label": "Main",
@@ -138,7 +139,17 @@
       "help_time": "Code rejected? Set your phone's date and time to automatic, then use the newest code.",
       "help_recovery": "No phone with you? Use one of the recovery codes you saved.",
       "help_once": "Each recovery code works only once.",
-      "recovery_hint": "Paste the whole code, including the dash."
+      "recovery_hint": "Paste the whole code, including the dash.",
+      "connect_title": "Let {name} in?",
+      "connect_body": "It wants to use your Money Accounts. Choose what it may do. You can change this later in Settings.",
+      "connect_account": "Signed in as {email}",
+      "connect_returns": "You go back to {host} afterwards.",
+      "connect_local": "This app runs on your own computer. Continue only if you just started connecting it yourself.",
+      "connect_off_title": "AI apps are turned off",
+      "connect_off_body": "{name} can't connect, because the administrator hasn't turned AI apps on for you.",
+      "connect_allow": "Allow",
+      "connect_refuse": "Don't allow",
+      "connect_back": "Go back"
     }
   }
 }

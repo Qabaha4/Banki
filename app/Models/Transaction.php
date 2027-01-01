@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasCustomId;
+use App\Services\DeletedTransactions;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -200,6 +201,8 @@ class Transaction extends Model
                     'account_name' => $transaction->account?->name,
                     'amount' => $transaction->amount,
                     'type' => $transaction->type,
+                    // An AI app has no session to undo from, so the history keeps it all.
+                    ...AiConnection::current() ? [DeletedTransactions::KEPT_ROW => $transaction->getRawOriginal()] : [],
                 ]);
             }
         });

@@ -13,11 +13,13 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
+use Laravel\Passport\Contracts\OAuthenticatable;
+use Laravel\Passport\HasApiTokens;
 
-class User extends Authenticatable implements FilamentUser, MustVerifyEmail
+class User extends Authenticatable implements FilamentUser, MustVerifyEmail, OAuthenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasUuids, Notifiable, SoftDeletes, TwoFactorAuthenticatable;
+    use HasApiTokens, HasFactory, HasUuids, Notifiable, SoftDeletes, TwoFactorAuthenticatable;
 
     protected static function boot()
     {
@@ -49,6 +51,7 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
         'passcode_hash',
         'passcode_length',
         'hide_dashboard_balance',
+        'ai_permissions',
     ];
 
     /**
@@ -77,6 +80,7 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
             'password' => 'hashed',
             'passcode_length' => 'integer',
             'hide_dashboard_balance' => 'boolean',
+            'ai_permissions' => 'array',
         ];
     }
 
@@ -94,6 +98,14 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
     public function transactions(): HasMany
     {
         return $this->hasMany(Transaction::class);
+    }
+
+    /**
+     * AI apps this user has let in
+     */
+    public function aiConnections(): HasMany
+    {
+        return $this->hasMany(AiConnection::class);
     }
 
     /**

@@ -10,6 +10,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use League\OAuth2\Server\Exception\OAuthServerException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -29,6 +30,10 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        // An AI app with an old token is told so, and gets a new one. That is
+        // no fault of ours, and it happens every hour.
+        $exceptions->dontReportWhen(fn (Throwable $e): bool => $e instanceof OAuthServerException && $e->getHttpStatusCode() < 500);
+
         $exceptions->render(function (ThrottleRequestsException $e, Request $request) {
             if ($request->routeIs('passcode.verify', 'passcode.dashboard-balance', 'accounts.active', 'accounts.update', 'accounts.destroy', 'accounts.toggle-hide-balance', 'activity.restore') && $request->filled('passcode')) {
                 $retryAfter = (int) ($e->getHeaders()['Retry-After'] ?? 60);

@@ -2,11 +2,14 @@
 
 namespace App\Filament\Admin\Resources\Users\Schemas;
 
+use App\Mcp\Permission;
 use App\Models\User;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 
 class UserForm
@@ -60,6 +63,28 @@ class UserForm
                             ->helperText(fn (?User $record): string => self::isOwnAccount($record)
                                 ? 'You cannot change your own role, so that you never lock yourself out.'
                                 : 'Admins can manage all users, currencies and backups.'),
+                    ]),
+
+                Section::make('AI apps')
+                    ->description('What they may let apps such as Claude and ChatGPT do')
+                    ->aside()
+                    ->schema([
+                        Toggle::make('has_own_ai_permissions')
+                            ->label('Decide separately for this user')
+                            ->helperText('When off, the default from the AI apps page applies.')
+                            ->live()
+                            ->dehydrated(false)
+                            ->afterStateHydrated(fn (Toggle $component, ?User $record) => $component->state($record !== null && $record->ai_permissions !== null)),
+
+                        CheckboxList::make('ai_permissions')
+                            ->label('Allowed')
+                            ->options(Permission::labels())
+                            ->bulkToggleable()
+                            ->visible(fn (Get $get): bool => (bool) $get('has_own_ai_permissions'))
+                            // Hidden still saves: back to the default. Empty is an answer too: this user gets nothing.
+                            ->dehydratedWhenHidden()
+                            ->dehydrateStateUsing(fn (Get $get, ?array $state): ?array => $get('has_own_ai_permissions') ? array_values($state ?? []) : null)
+                            ->helperText('With nothing ticked, AI apps are off for this user.'),
                     ]),
             ]);
     }

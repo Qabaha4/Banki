@@ -9,7 +9,7 @@ use App\Models\Transaction;
 use App\Services\CurrencyTotals;
 use App\Services\DeletedTransactions;
 use App\Services\PasscodeService;
-use App\Services\ReaderCalendar;
+use App\Services\TransactionSearch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,75 +24,7 @@ class TransactionController extends Controller
      */
     public function index(Request $request)
     {
-        // Get all user account IDs for incoming transfer detection
-        $userAccountIds = Account::where('user_id', Auth::id())->pluck('id')->toArray();
-
-        $passcodes = app(PasscodeService::class);
-
-        // Build base query for outgoing transactions and incoming transfers
-        $baseQuery = Transaction::query()
-            ->withParties()
-            ->outsideAccounts($passcodes->lockedAccountIds())
-            ->where(function ($q) use ($userAccountIds) {
-                // Outgoing transactions (user's own transactions)
-                $q->whereHas('account', function ($accountQuery) {
-                    $accountQuery->where('user_id', Auth::id());
-                })
-                    // Incoming transfers (transfers to user's accounts)
-                    ->orWhere(function ($transferQuery) use ($userAccountIds) {
-                        $transferQuery->whereIn('transfer_to_account_id', $userAccountIds)
-                            ->where('type', 'transfer');
-                    });
-            });
-
-        // Filter by account if specified
-        if ($request->filled('account_id')) {
-            $baseQuery->where(function ($q) use ($request) {
-                $q->where('account_id', $request->account_id)
-                    ->orWhere('transfer_to_account_id', $request->account_id);
-            });
-        }
-
-        // Filter by type if specified
-        if ($request->filled('type')) {
-            $baseQuery->where('type', $request->type);
-        }
-
-        // Filter by search term if specified
-        if ($request->filled('search')) {
-            $searchTerm = $request->search;
-            $isMysql = DB::connection()->getDriverName() === 'mysql';
-            $ftQuery = null;
-
-            if ($isMysql) {
-                $words = preg_split('/[\s,]+/', trim($searchTerm), -1, PREG_SPLIT_NO_EMPTY);
-                $terms = [];
-                foreach ($words as $word) {
-                    $word = preg_replace('/[+\-><()~*@"\'\\\\:;!?]/', '', $word);
-                    if (strlen($word) > 0) {
-                        $terms[] = '+'.$word.'*';
-                    }
-                }
-                $ftQuery = $terms ? implode(' ', $terms) : '+'.$searchTerm.'*';
-            }
-
-            $baseQuery->where(function ($q) use ($searchTerm, $isMysql, $ftQuery) {
-                if ($isMysql && $ftQuery) {
-                    $q->whereRaw('MATCH(description, notes, category, reference_number) AGAINST(? IN BOOLEAN MODE)', [$ftQuery]);
-                }
-                $q->orWhere('description', 'like', "%{$searchTerm}%")
-                    ->orWhere('amount', 'like', "%{$searchTerm}%")
-                    ->orWhereHas('account', function ($accountQuery) use ($searchTerm) {
-                        $accountQuery->where('name', 'like', "%{$searchTerm}%");
-                    })
-                    ->orWhereHas('transferToAccount', function ($transferAccountQuery) use ($searchTerm) {
-                        $transferAccountQuery->where('name', 'like', "%{$searchTerm}%");
-                    });
-            });
-        }
-
-        // Filter by date range if specified
-        app(ReaderCalendar::class)->between($baseQuery, 'transaction_date', $request->date_from, $request->date_to, storedIn: 'UTC');
+        $baseQuery = app(TransactionSearch::class)->query($request->only(['account_id', 'type', 'search', 'date_from', 'date_to']));
 
         // Apply sorting
         $sortBy = $request->get('sort_by', 'transaction_date_desc');
@@ -122,6 +54,7 @@ class TransactionController extends Controller
         $baseQuery->orderBy('id', 'desc');
 
         $accounts = Account::choices();
+        $userAccountIds = $accounts->pluck('id')->all();
 
         $stats = app(CurrencyTotals::class)->movements($baseQuery, $accounts);
 

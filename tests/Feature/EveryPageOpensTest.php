@@ -32,12 +32,12 @@ function pagesByVisitor(): array
         'unverified' => $plain('verification.notice'),
         'member' => [
             ...$plain('dashboard', 'accounts.index', 'transactions.index', 'report.index', 'activity.index'),
-            ...$plain('profile.edit', 'password.edit', 'passcode.show', 'appearance.edit', 'two-factor.show', 'password.confirm'),
+            ...$plain('profile.edit', 'password.edit', 'passcode.show', 'appearance.edit', 'ai.index', 'two-factor.show', 'password.confirm'),
             'accounts.show' => fn (Account $account) => route('accounts.show', $account),
             'accounts.report' => fn (Account $account) => route('accounts.report', $account),
         ],
         'admin' => [
-            ...$plain('filament.admin.pages.dashboard', 'filament.admin.auth.profile', 'filament.admin.resources.audit-logs.index', 'filament.admin.resources.backups.index'),
+            ...$plain('filament.admin.pages.dashboard', 'filament.admin.auth.profile', 'filament.admin.pages.ai-apps', 'filament.admin.resources.audit-logs.index', 'filament.admin.resources.backups.index'),
             ...$plain('filament.admin.resources.currencies.index', 'filament.admin.resources.currencies.create', 'filament.admin.resources.users.index', 'filament.admin.resources.users.create'),
             'filament.admin.resources.currencies.edit' => fn (Account $account) => route('filament.admin.resources.currencies.edit', $account->currency_id),
             'filament.admin.resources.users.edit' => fn (Account $account, User $user) => route('filament.admin.resources.users.edit', $user),
@@ -48,6 +48,9 @@ function pagesByVisitor(): array
 /** Addresses that answer with data, a file or a redirect. */
 const NOT_PAGES = [
     'search', 'transactions.accounts', 'verification.verify', 'admin.backups.download', 'storage.local',
+    'passport.authorizations.authorize', // Opens with a request from an app: see AiConnectionTest.
+    'mcp.oauth.protected-resource', 'mcp.oauth.protected-resource.nested',
+    'mcp.oauth.authorization-server', 'mcp.oauth.authorization-server.nested',
     'password.confirmation', 'two-factor.qr-code', 'two-factor.recovery-codes', 'two-factor.secret-key',
 ];
 

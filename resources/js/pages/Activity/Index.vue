@@ -16,7 +16,7 @@ import { dashboard } from '@/routes';
 import { index as activityIndex } from '@/routes/activity';
 import type { BreadcrumbItem } from '@/types';
 import type { ActivityEntry, Paginated, Transaction } from '@/types/ledger';
-import { ActivityIcon, SearchX } from '@lucide/vue';
+import { ActivityIcon, SearchX, Sparkles } from '@lucide/vue';
 import { computed, nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -243,6 +243,21 @@ const openTransaction = (): void => {
                                         class="block truncate text-left text-[0.8125rem] text-muted-foreground rtl:text-right"
                                     >
                                         {{ entry.metadata.account_name }}
+                                    </span>
+                                    <span
+                                        v-if="entry.metadata?.via"
+                                        class="flex items-center gap-1 text-[0.8125rem] text-muted-foreground"
+                                        data-test="activity-via"
+                                    >
+                                        <Sparkles
+                                            class="size-3.5 shrink-0"
+                                            aria-hidden="true"
+                                        />
+                                        <span class="truncate">{{
+                                            t('activity.via', {
+                                                name: entry.metadata.via,
+                                            })
+                                        }}</span>
                                     </span>
                                 </span>
                                 <span
