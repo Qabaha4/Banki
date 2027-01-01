@@ -78,6 +78,7 @@ return new class extends Migration
             }
         }
 
+        PkSwapHelper::letLogsPointAtText();
         $this->updatePolymorphicIds('App\Models\Account', 'accounts');
 
         if ($driver === 'sqlite') {
