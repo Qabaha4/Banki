@@ -2,11 +2,16 @@
 
 namespace App\Providers;
 
+use App\Http\Controllers\Auth\ApproveAiConnectionController;
+use App\Http\Controllers\Settings\AiConnectionController;
 use App\Services\BackupService;
+use Carbon\CarbonInterval;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Passport\Http\Controllers\ApproveAuthorizationController;
+use Laravel\Passport\Passport;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -15,7 +20,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Before Passport adds its routes: nothing here signs in from a television.
+        Passport::$deviceCodeGrantEnabled = false;
+
+        // Approving an app also saves what it may do.
+        $this->app->bind(ApproveAuthorizationController::class, ApproveAiConnectionController::class);
     }
 
     /**
@@ -39,5 +48,12 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('restore', fn (Request $request) => Limit::perMinute(30)->by($request->user()?->id));
 
         RateLimiter::for('search', fn (Request $request) => Limit::perMinute(120)->by($request->user()?->id));
+
+        RateLimiter::for('mcp', fn (Request $request) => Limit::perMinute(120)->by($request->user()?->id));
+
+        // An AI app stays connected for as long as it is used once in 30 days.
+        Passport::tokensExpireIn(CarbonInterval::hour());
+        Passport::refreshTokensExpireIn(CarbonInterval::days(30));
+        Passport::authorizationView(fn (array $asked) => app(AiConnectionController::class)->create($asked['client'], $asked['authToken'], $asked['request']));
     }
 }

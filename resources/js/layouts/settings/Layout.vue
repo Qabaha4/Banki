@@ -2,13 +2,14 @@
 import SlidingHighlight from '@/components/SlidingHighlight.vue';
 import { usePageLoading } from '@/composables/usePageLoading';
 import { toUrl, urlIsActive } from '@/lib/utils';
+import { index as showAiApps } from '@/routes/ai';
 import { edit as editAppearance } from '@/routes/appearance';
 import { show as showPasscode } from '@/routes/passcode';
 import { edit as editPassword } from '@/routes/password';
 import { edit as editProfile } from '@/routes/profile';
 import { show as showTwoFactor } from '@/routes/two-factor';
 import { Link, usePage } from '@inertiajs/vue3';
-import { Key, Lock, Palette, ShieldCheck, User } from '@lucide/vue';
+import { Key, Lock, Palette, ShieldCheck, Sparkles, User } from '@lucide/vue';
 import { computed, onMounted, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -24,6 +25,7 @@ const items = [
         icon: ShieldCheck,
     },
     { title: t('settings.passcode'), href: showPasscode(), icon: Lock },
+    { title: t('settings.ai'), href: showAiApps(), icon: Sparkles },
     { title: t('settings.appearance'), href: editAppearance(), icon: Palette },
 ];
 

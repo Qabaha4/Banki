@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Settings\AiConnectionController;
 use App\Http\Controllers\Settings\PasscodeController;
 use App\Http\Controllers\Settings\PasswordController;
 use App\Http\Controllers\Settings\ProfileController;
@@ -28,6 +29,16 @@ Route::middleware('auth')->group(function () {
 
     Route::get('settings/two-factor', [TwoFactorAuthenticationController::class, 'show'])
         ->name('two-factor.show');
+
+    Route::middleware('verified')->group(function () {
+        Route::get('settings/ai', [AiConnectionController::class, 'index'])->name('ai.index');
+        Route::patch('settings/ai/{connection}', [AiConnectionController::class, 'update'])
+            ->middleware('throttle:app')
+            ->name('ai.update');
+        Route::delete('settings/ai/{connection}', [AiConnectionController::class, 'destroy'])
+            ->middleware('throttle:app')
+            ->name('ai.destroy');
+    });
 
     Route::get('settings/passcode', [PasscodeController::class, 'show'])
         ->name('passcode.show');

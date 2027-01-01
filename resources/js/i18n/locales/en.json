@@ -270,7 +270,8 @@
     "password": "Password",
     "two_factor": "Two-Factor Auth",
     "passcode": "Passcode",
-    "appearance": "Appearance"
+    "appearance": "Appearance",
+    "ai": "AI apps"
   },
   "appearance": {
     "title": "Appearance settings",
@@ -494,7 +495,8 @@
     "ask_restore": "Restore how it was before?",
     "restore_hint": "This edit is undone. Later changes to anything else stay.",
     "ask_undelete": "Bring this transaction back?",
-    "undelete_hint": "It returns as it was, and the account balance changes with it."
+    "undelete_hint": "It returns as it was, and the account balance changes with it.",
+    "via": "Done by {name}"
   },
   "password_field": {
     "show_password": "Show password",
@@ -505,5 +507,36 @@
     "strength_fair": "Fair. A longer password is safer.",
     "strength_good": "Good password.",
     "strength_strong": "Strong password."
+  },
+  "ai": {
+    "title": "AI apps",
+    "description": "Connect Claude, ChatGPT or another AI app to ask about your money and add to it by chatting.",
+    "off": "AI apps are turned off. Only the administrator can turn them on.",
+    "address": "Server address",
+    "copy": "Copy address",
+    "how": "In the AI app, add a custom connector and paste this address. Then sign in here and choose what the app may do.",
+    "connected": "Connected apps",
+    "none": "No app is connected yet.",
+    "last_used": "Last used {date}",
+    "never_used": "Not used yet",
+    "expired": "Expired. Connect it again from the AI app.",
+    "may": "{name} may",
+    "timezone": "Time zone",
+    "timezone_hint": "Decides which day “today” is for {name}.",
+    "disconnect": "Disconnect",
+    "ask_disconnect": "Disconnect {name}?",
+    "disconnect_hint": "It loses access at once. What it added stays.",
+    "names_shared": "Every connected app sees the names and currencies of your accounts.",
+    "private_note": "Balances you hide and everything in locked accounts stay private, but an app can still add to those accounts.",
+    "sent_note": "What an app reads is sent to the company behind it.",
+    "save_failed": "Couldn't save this. Try again.",
+    "permissions": {
+      "view_accounts": "See accounts and balances",
+      "view_transactions": "See transaction history and summaries",
+      "add_entries": "Add income and expenses",
+      "add_transfers": "Add transfers",
+      "edit_transactions": "Edit transactions",
+      "delete_transactions": "Delete transactions"
+    }
   }
 }
