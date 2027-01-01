@@ -3,6 +3,7 @@ import MotionList from '@/components/MotionList.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import ListPagination from '@/components/ListPagination.vue';
 import ListToolbar from '@/components/ListToolbar.vue';
+import SlidingHighlight from '@/components/SlidingHighlight.vue';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Label } from '@/components/ui/label';
@@ -44,19 +45,40 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: t('activity.title'), href: activityIndex().url },
 ];
 
-const { values, applied, loading, visit, remove, discard, reset } =
-    useListFilters(
-        activityIndex().url,
-        {
-            search: '',
-            subject_type: 'all',
-            action: 'all',
-            date_from: '',
-            date_to: '',
-        },
-        () => props.filters,
-        ['activities'],
-    );
+const { values, applied, loading, visit, remove, discard } = useListFilters(
+    activityIndex().url,
+    {
+        source: 'all',
+        search: '',
+        subject_type: 'all',
+        action: 'all',
+        date_from: '',
+        date_to: '',
+    },
+    () => props.filters,
+    ['activities'],
+);
+
+// Everything, or only what AI apps changed.
+const sources = [
+    { value: 'all', label: t('activity.source_all') },
+    { value: 'ai', label: t('activity.source_ai') },
+];
+
+const showSource = (source: string): void => {
+    if (values.source === source) {
+        return;
+    }
+
+    // Choices left unapplied in the filter panel do not come along.
+    discard();
+    values.source = source;
+    visit();
+};
+
+// Clearing the filters stays on the tab.
+const clearFilters = (): void =>
+    remove('search', 'subject_type', 'action', 'date_from', 'date_to');
 
 const subjects = [
     { value: 'all', label: t('activity.all_types') },
@@ -150,6 +172,39 @@ const openTransaction = (): void => {
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="mx-auto w-full max-w-5xl px-5 pt-2 md:px-7">
             <div class="space-y-4">
+                <div
+                    class="relative isolate grid grid-cols-2 gap-1 rounded-full bg-muted p-1 sm:max-w-sm"
+                    role="group"
+                    :aria-label="t('activity.source_label')"
+                >
+                    <SlidingHighlight
+                        class="rounded-full bg-card shadow-soft"
+                        :current="values.source"
+                    />
+                    <button
+                        v-for="source in sources"
+                        :key="source.value"
+                        type="button"
+                        class="press flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2 text-sm font-medium pointer-coarse:min-h-10"
+                        :class="
+                            values.source === source.value
+                                ? 'text-foreground'
+                                : 'text-muted-foreground hover:text-foreground'
+                        "
+                        :aria-pressed="values.source === source.value"
+                        :data-current="values.source === source.value"
+                        :data-test="`activity-source-${source.value}`"
+                        @click="showSource(source.value)"
+                    >
+                        <Sparkles
+                            v-if="source.value === 'ai'"
+                            class="size-4 shrink-0"
+                            aria-hidden="true"
+                        />
+                        {{ source.label }}
+                    </button>
+                </div>
+
                 <ListToolbar
                     v-model:search="values.search"
                     :placeholder="t('activity.search_placeholder')"
@@ -157,7 +212,7 @@ const openTransaction = (): void => {
                     :loading="loading"
                     @apply="visit()"
                     @discard="discard"
-                    @reset="reset"
+                    @reset="clearFilters"
                     @remove="remove(...$event)"
                 >
                     <template #filters="{ FilterSelect }">
@@ -275,10 +330,16 @@ const openTransaction = (): void => {
                     :title="t('activity.no_matching')"
                     :description="t('activity.no_matching_description')"
                 >
-                    <Button variant="outline" @click="reset">
+                    <Button variant="outline" @click="clearFilters">
                         {{ t('common.clear_all') }}
                     </Button>
                 </EmptyState>
+                <EmptyState
+                    v-else-if="applied.source === 'ai'"
+                    :icon="Sparkles"
+                    :title="t('activity.no_ai_activity')"
+                    :description="t('activity.ai_empty_description')"
+                />
                 <EmptyState
                     v-else
                     :icon="ActivityIcon"

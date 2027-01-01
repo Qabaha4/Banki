@@ -7,6 +7,6 @@
   </defs>
   <rect x="0" y="0" width="36" height="36" rx="10" fill="url(#lg)"/>
   <path d="M28 14v-2.5a2 2 0 0 0-2-2H10a2 2 0 0 0-2 2V14h20zM8 16v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V16H8zm10 5a1 1 0 1 1 0 2 1 1 0 0 1 0-2z" fill="white"/>
-  <text x="46" y="14" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#1F2937">Money Accounts</text>
+  <text x="46" y="14" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#1F2937">Banki</text>
   <text x="46" y="27" font-family="Inter, sans-serif" font-size="9" font-weight="500" fill="#6B7280">Personal Finance Manager</text>
 </svg>

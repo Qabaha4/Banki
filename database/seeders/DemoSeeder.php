@@ -69,6 +69,11 @@ class DemoSeeder extends Seeder
 
     public function run(): void
     {
+        // The password here is known to anyone who reads this file.
+        if (app()->isProduction()) {
+            return;
+        }
+
         $this->call(CurrencySeeder::class);
 
         $user = User::withTrashed()->firstOrCreate(['email' => self::EMAIL], [

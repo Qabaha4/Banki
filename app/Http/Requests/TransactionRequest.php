@@ -48,16 +48,16 @@ class TransactionRequest extends FormRequest
         $conversion = Rule::requiredIf($this->isCrossCurrencyTransfer());
 
         return [
-            'account_id' => ['required', $ownAccount, $active],
+            'account_id' => ['required', 'string', $ownAccount, $active],
             'type' => ['required', 'in:income,expense,transfer'],
-            'amount' => ['required', 'numeric', 'min:0.01'],
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:99999999999'],
             'description' => ['nullable', 'string', 'max:255'],
             'transaction_date' => ['required', 'date'],
             'transfer_to_account_id' => $this->input('type') === 'transfer'
-                ? [$transfer, 'different:account_id', $ownAccount, $active]
+                ? [$transfer, 'string', 'different:account_id', $ownAccount, $active]
                 : ['nullable'],
-            'exchange_rate' => [$conversion, 'nullable', 'numeric', 'min:0.000001'],
-            'converted_amount' => [$conversion, 'nullable', 'numeric', 'min:0.01'],
+            'exchange_rate' => [$conversion, 'nullable', 'numeric', 'min:0.000001', 'max:999999999'],
+            'converted_amount' => [$conversion, 'nullable', 'numeric', 'min:0.01', 'max:99999999999'],
             'exchange_rate_source' => ['nullable', 'string', 'in:manual,api'],
         ];
     }

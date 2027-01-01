@@ -21,12 +21,26 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state', 'timezone']);
 
+        // Links in emails are built from the address in the request, so only the
+        // app's own is answered. Not checked while APP_URL is not a real one.
+        $middleware->trustHosts(at: function (): array {
+            $host = parse_url((string) config('app.url'), PHP_URL_HOST);
+
+            return in_array($host, [null, false, 'localhost', '127.0.0.1'], true)
+                ? []
+                : ['^(.+\\.)?'.preg_quote(preg_replace('/^www\./', '', $host)).'$'];
+        }, subdomains: false);
+
+        $middleware->append(SecurityHeaders::class);
+
+        // A changed password signs out every other session.
+        $middleware->authenticateSessions();
+
         $middleware->web(append: [
             HandleLocale::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
-            SecurityHeaders::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
@@ -54,8 +68,8 @@ return Application::configure(basePath: dirname(__DIR__))
             // Said under the field that each of these forms shows errors for.
             $field = match ($request->route()?->getName()) {
                 'password.confirm.store', 'profile.destroy' => 'password',
-                'passcode.update', 'passcode.destroy' => 'current_password',
-                'register.store', 'password.email', 'password.store' => 'email',
+                'passcode.update', 'passcode.destroy', 'profile.update' => 'current_password',
+                'login.store', 'register.store', 'password.email', 'password.store' => 'email',
                 default => null,
             };
 

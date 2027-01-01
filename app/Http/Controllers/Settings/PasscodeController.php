@@ -34,6 +34,8 @@ class PasscodeController extends Controller
             'passcode_length' => strlen($request->passcode),
         ]);
 
+        app(PasscodeService::class)->forgetWrongAttempts($user);
+
         Activity::log(
             $changing ? 'passcode_changed' : 'passcode_set',
             null,
@@ -58,6 +60,8 @@ class PasscodeController extends Controller
             'passcode_length' => null,
         ]);
 
+        app(PasscodeService::class)->forgetWrongAttempts($user);
+
         Activity::log('passcode_disabled', null, $user, 'Disabled app passcode', null, 'passcode');
 
         return back()->with('success', __('Passcode disabled successfully.'));
@@ -74,7 +78,7 @@ class PasscodeController extends Controller
                 'passcode' => ['required', 'string'],
             ]);
 
-            if (! $passcodeService->verify($request->passcode)) {
+            if (! $passcodeService->verify($request->input('passcode'))) {
                 return back()->withErrors(['passcode' => 'Invalid passcode.']);
             }
 

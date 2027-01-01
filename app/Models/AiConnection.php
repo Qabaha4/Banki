@@ -81,6 +81,8 @@ class AiConnection extends Model
      */
     public function disconnect(): void
     {
+        AuditLog::record('ai_disconnected', $this->user, "Disconnected the AI app {$this->name}");
+
         DB::transaction(function (): void {
             Passport::refreshToken()->newQuery()->whereIn('access_token_id', $this->tokens()->select('id'))->update(['revoked' => true]);
             $this->tokens()->update(['revoked' => true]);

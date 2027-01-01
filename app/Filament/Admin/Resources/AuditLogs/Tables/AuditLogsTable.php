@@ -26,6 +26,22 @@ class AuditLogsTable
         'deleted' => 'Deleted',
         'restored' => 'Restored',
         'force_deleted' => 'Deleted for good',
+        'signed_in' => 'Signed in',
+        'signed_out' => 'Signed out',
+        'sign_in_failed' => 'Failed sign-in',
+        'locked_out' => 'Locked out',
+        'password_reset' => 'Password reset',
+        'two_factor_started' => 'Two-factor setup',
+        'two_factor_on' => 'Two-factor on',
+        'two_factor_off' => 'Two-factor off',
+        'two_factor_failed' => 'Wrong two-factor code',
+        'ai_connected' => 'AI app let in',
+        'ai_disconnected' => 'AI app disconnected',
+        'backup_created' => 'Backup created',
+        'backup_uploaded' => 'Backup uploaded',
+        'backup_downloaded' => 'Backup downloaded',
+        'backup_restored' => 'Backup restored',
+        'backup_deleted' => 'Backup deleted',
     ];
 
     public static function configure(Table $table): Table
@@ -106,7 +122,7 @@ class AuditLogsTable
                 ->badge()
                 ->color(fn (string $state): string => match ($state) {
                     'created', 'restored' => 'success',
-                    'deleted', 'force_deleted' => 'danger',
+                    'deleted', 'force_deleted', 'sign_in_failed', 'locked_out', 'two_factor_failed', 'two_factor_off', 'backup_restored' => 'danger',
                     default => 'gray',
                 })
                 ->formatStateUsing(fn (string $state): string => self::ACTIONS[$state] ?? Str::headline($state)),

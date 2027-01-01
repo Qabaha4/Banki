@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Mcp\Permission;
+use App\Models\AuditLog;
 use App\Services\AiAccess;
 use DateTimeZone;
 use Illuminate\Http\Request;
@@ -46,6 +47,8 @@ class ApproveAiConnectionController extends ApproveAuthorizationController
             'permissions' => array_column(Permission::among($chosen['permissions']), 'value'),
             'timezone' => in_array($chosen['timezone'] ?? null, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true) ? $chosen['timezone'] : null,
         ]);
+
+        AuditLog::record('ai_connected', $user, 'Let in the AI app '.Str::limit($client->name, 60));
 
         $authRequest->setAuthorizationApproved(true);
 

@@ -12,8 +12,8 @@ class BackupFactory extends Factory
     public function definition(): array
     {
         return [
-            'filename' => 'moneyaccounts-backup-' . now()->format('Ymd-His') . '-' . fake()->bothify('????') . '.zip',
-            'file_path' => 'moneyaccounts-backup-' . now()->format('Ymd-His') . '-' . fake()->bothify('????') . '.zip',
+            'filename' => 'banki-backup-'.now()->format('Ymd-His').'-'.fake()->bothify('????').'.zip',
+            'file_path' => 'banki-backup-'.now()->format('Ymd-His').'-'.fake()->bothify('????').'.zip',
             'file_size' => fake()->numberBetween(1024, 10485760),
             'status' => Backup::STATUS_COMPLETED,
             'started_at' => now()->subMinutes(5),

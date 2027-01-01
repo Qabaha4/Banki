@@ -13,7 +13,7 @@ import { transactionFigure, transactionTone } from '@/lib/transactions';
 import { report as reportRoute, show as showAccount } from '@/routes/accounts';
 import type { BreadcrumbItem } from '@/types';
 import type { Account, Transaction } from '@/types/ledger';
-import { router } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import { Printer, Receipt } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -160,6 +160,8 @@ const openTransaction = (transaction: Transaction): void => {
 };
 
 const print = (): void => window.print();
+
+const page = usePage();
 </script>
 
 <template>
@@ -179,7 +181,7 @@ const print = (): void => window.print();
                         <AppLogoIcon />
                         <div>
                             <div class="text-lg font-bold">
-                                {{ t('app.name') }}
+                                <bdi>{{ page.props.name }}</bdi>
                             </div>
                             <div class="text-xs text-muted-foreground">
                                 {{ t('report.title') }}

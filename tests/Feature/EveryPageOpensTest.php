@@ -47,7 +47,7 @@ function pagesByVisitor(): array
 
 /** Addresses that answer with data, a file or a redirect. */
 const NOT_PAGES = [
-    'search', 'transactions.accounts', 'verification.verify', 'admin.backups.download', 'storage.local',
+    'search', 'manifest', 'transactions.accounts', 'verification.verify', 'admin.backups.download', 'storage.local',
     'passport.authorizations.authorize', // Opens with a request from an app: see AiConnectionTest.
     'mcp.oauth.protected-resource', 'mcp.oauth.protected-resource.nested',
     'mcp.oauth.authorization-server', 'mcp.oauth.authorization-server.nested',

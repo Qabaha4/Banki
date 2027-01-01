@@ -26,20 +26,26 @@ class ActivityHistoryController extends Controller
 {
     public function index(Request $request)
     {
+        $filters = $this->filters($request, ['source', 'subject_type', 'action', 'date_from', 'date_to', 'search']);
         $query = Activity::where('user_id', Auth::id())->latest();
 
-        if ($request->filled('subject_type')) {
-            $query->where('subject_type', $request->subject_type);
+        // What an AI app did carries the name of that app.
+        if (($filters['source'] ?? null) === 'ai') {
+            $query->whereNotNull('metadata->via');
         }
 
-        if ($request->filled('action')) {
-            $query->where('action', $request->action);
+        if (filled($filters['subject_type'] ?? null)) {
+            $query->where('subject_type', $filters['subject_type']);
         }
 
-        app(ReaderCalendar::class)->between($query, 'created_at', $request->date_from, $request->date_to, storedIn: config('app.timezone'));
+        if (filled($filters['action'] ?? null)) {
+            $query->where('action', $filters['action']);
+        }
 
-        if ($request->filled('search')) {
-            app(ActivitySearch::class)->apply($query, $request->string('search'));
+        app(ReaderCalendar::class)->between($query, 'created_at', $filters['date_from'] ?? null, $filters['date_to'] ?? null, storedIn: config('app.timezone'));
+
+        if (filled($filters['search'] ?? null)) {
+            app(ActivitySearch::class)->apply($query, $filters['search']);
         }
 
         $passcodes = app(PasscodeService::class);
@@ -63,7 +69,7 @@ class ActivityHistoryController extends Controller
 
         return Inertia::render('Activity/Index', [
             'activities' => $activities,
-            'filters' => $request->only(['subject_type', 'action', 'date_from', 'date_to', 'search']),
+            'filters' => $filters,
         ]);
     }
 
@@ -90,7 +96,7 @@ class ActivityHistoryController extends Controller
             if (Account::anyInactive($record->account_id, $record->transfer_to_account_id)) {
                 return back()->with('error', __('This account is inactive. Make it active first.'));
             }
-        } elseif ($passcodes->hasPasscode() && ! $passcodes->verify($request->string('passcode'))) {
+        } elseif ($passcodes->hasPasscode() && ! $passcodes->verify($request->input('passcode'))) {
             return back()->withErrors(['passcode' => 'Invalid passcode.']);
         }
 

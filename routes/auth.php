@@ -20,7 +20,10 @@ Route::middleware('guest')->group(function () {
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
         ->name('login');
 
+    // The request counts each account's own attempts. This one stops one
+    // address trying many accounts.
     Route::post('login', [AuthenticatedSessionController::class, 'store'])
+        ->middleware('throttle:20,1,login')
         ->name('login.store');
 
     Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])

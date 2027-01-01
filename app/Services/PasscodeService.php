@@ -3,27 +3,60 @@
 namespace App\Services;
 
 use App\Models\Account;
+use App\Models\Activity;
 use App\Models\Transaction;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 
 class PasscodeService
 {
     /** Seconds without a request after which the passcode is asked for again. */
     public const IDLE_SECONDS = 300;
 
-    public function verify(string $passcode): bool
+    private const WRONG_PER_HOUR = 15;
+
+    private const WRONG_PER_DAY = 50;
+
+    /**
+     * Wrong passcodes are counted over an hour and a day as well as the minute
+     * the routes limit: four digits would fall to patient guessing otherwise.
+     *
+     * @throws ThrottleRequestsException
+     */
+    public function verify(mixed $passcode): bool
     {
         $user = Auth::user();
 
-        if (! $user || ! $user->passcode_hash) {
+        if (! $user || ! $user->passcode_hash || ! is_string($passcode) || $passcode === '') {
             return false;
         }
 
+        $limits = [
+            "passcode-failed:hour:{$user->id}" => [self::WRONG_PER_HOUR, 3600],
+            "passcode-failed:day:{$user->id}" => [self::WRONG_PER_DAY, 86400],
+        ];
+
+        foreach ($limits as $key => [$most]) {
+            if (RateLimiter::tooManyAttempts($key, $most)) {
+                throw new ThrottleRequestsException('Too Many Attempts.', headers: ['Retry-After' => RateLimiter::availableIn($key)]);
+            }
+        }
+
         if (! Hash::check($passcode, $user->passcode_hash)) {
+            foreach ($limits as $key => [, $seconds]) {
+                RateLimiter::hit($key, $seconds);
+            }
+
+            Activity::log('passcode_failed', null, $user, 'Failed passcode verification attempt', null, 'passcode');
+
             return false;
         }
+
+        $this->forgetWrongAttempts($user);
 
         // Set before its length was kept: from now on the right number of boxes shows.
         if ($user->passcode_length === null) {
@@ -31,6 +64,12 @@ class PasscodeService
         }
 
         return true;
+    }
+
+    public function forgetWrongAttempts(User $user): void
+    {
+        RateLimiter::clear("passcode-failed:hour:{$user->id}");
+        RateLimiter::clear("passcode-failed:day:{$user->id}");
     }
 
     public function markVerified(): void
